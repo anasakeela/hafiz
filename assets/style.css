@@ -1,0 +1,25 @@
+:root{
+  --bg:#FBF6EC; --paper:#FFFCF4; --card:#FFFFFF; --line:#EADBC2; --line2:#E2CBA4;
+  --honey:#C8913A; --honey-soft:#F3E3C3; --brown:#4A2F14; --brown2:#3A2410;
+  --ink:#2B2118; --muted:#5C4A36; --quiet:#6E5B45; --sel:#F1DDB4;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:'Readex Pro',system-ui,sans-serif;font-size:16px;line-height:1.7}
+a{color:#7A4E1D;text-decoration:none}a:hover{color:#5A3712}
+h1,h2,h3,.brand{font-family:'Alexandria','Readex Pro',sans-serif}
+button,select,input{font:inherit;color:inherit}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line2);background:#fff;color:var(--brown);cursor:pointer}
+.btn:hover{background:#FBF3E4}
+.btn.primary{background:var(--brown);border-color:var(--brown);color:#FFF8EC;font-weight:600}
+.btn.honey{background:var(--honey);border-color:var(--honey);color:#2B1A08;font-weight:600}
+.icon-btn{width:44px;height:44px;border-radius:12px;border:0;background:#FBF3E4;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--brown)}
+select{min-height:40px;border-radius:10px;border:1px solid var(--line2);background:#fff;padding:0 8px}
+.topbar{background:#FFFDF8;border-bottom:1px solid var(--line)}
+.topbar .in{max-width:1200px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px}
+.logo .mark{width:40px;height:40px;border-radius:12px;background:var(--honey);display:flex;align-items:center;justify-content:center}
+.logo .brand{font-weight:700;font-size:19px;color:#4A2F14}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.footer{background:#F4E8D3;border-top:1px solid var(--line);font-size:14px;color:var(--muted)}
+.footer .in{max-width:1200px;margin:0 auto;padding:24px 20px;display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}

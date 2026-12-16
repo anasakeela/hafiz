@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>موسوعة طالب القرآن</title>
+<meta name="description" content="منصة مجانية مفتوحة لطالب القرآن: مصحف المدينة التفاعلي، والتفسير، والاستماع والتكرار، والبحث — بلا حساب ولا تسجيل.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@500;600;700&family=Readex+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+.hero{max-width:1200px;margin:0 auto;padding:52px 20px 36px;display:flex;flex-wrap:wrap;gap:36px;align-items:center}
+.hero .main{flex:999 1 520px;min-width:0;display:flex;flex-direction:column;gap:16px}
+.hero h1{margin:0;font-weight:700;font-size:clamp(30px,4.2vw,44px);line-height:1.35;color:var(--brown2)}
+.hero .kicker{margin:0;color:#8A5A22;font-weight:500;font-size:15px}
+.hero .lead{margin:0;font-size:18px;color:var(--muted);max-width:620px}
+.sbox{display:flex;gap:8px;background:#fff;border:1.5px solid var(--line2);border-radius:16px;padding:8px;max-width:640px}
+.sbox input{flex:1;min-width:0;border:0;outline:0;font-size:16px;padding:10px 12px;background:transparent}
+.cta{display:flex;gap:10px;flex-wrap:wrap}
+.quick{flex:1 1 320px;min-width:0;background:#FFFDF8;border:1px solid var(--line);border-radius:22px;padding:24px;display:flex;flex-direction:column;gap:14px}
+.quick .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.quick label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--quiet)}
+.quick input,.quick select{min-height:44px;border-radius:12px;border:1px solid var(--line);background:#FBF3E4;padding:0 10px;width:100%}
+.tools{max-width:1200px;margin:0 auto;padding:6px 20px 56px}
+.tools h2{margin:0 0 16px;font-size:26px;color:var(--brown2)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:8px;color:var(--ink);min-height:120px}
+.card .t{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.card .n{font-family:'Alexandria',sans-serif;font-weight:600;font-size:17px;color:var(--brown2)}
+.badge{font-size:12px;padding:3px 10px;border-radius:99px;white-space:nowrap}
+.badge.now{background:var(--honey-soft);color:#5A3712}
+.badge.soon{background:#EFEAE2;color:#5C5246}
+.card p{margin:0;font-size:14.5px;color:var(--muted);line-height:1.65}
+a.card:hover{border-color:var(--honey)}
+</style>
+</head>
+<body>
+<header class="topbar"><div class="in">
+  <a href="index.html" class="logo"><span class="mark"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFDF8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6c-2-1.5-5-2-8-1.5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5v-13c-3-.5-6 0-8 1.5z"/><path d="M12 6v13"/></svg></span><span class="brand">موسوعة طالب القرآن</span></a>
+  <nav aria-label="القائمة الرئيسية" style="display:flex;gap:6px;flex-wrap:wrap">
+    <a class="btn primary" href="mushaf.html">المصحف</a>
+    <a class="btn" href="#tools">الأدوات</a>
+    <a class="btn" href="#sources">المصادر</a>
+  </nav>
+</div></header>
+
+<section class="hero">
+  <div class="main">
+    <p class="kicker">منصة مجانية مفتوحة · بلا حساب ولا تسجيل</p>
+    <h1>كل ما يحتاجه طالب القرآن، حول الآية نفسها</h1>
+    <p class="lead">افتح المصحف بصفحاته كما في مصحف المدينة، واضغط على أي آية: التفسير والاستماع والتكرار وعلامات الوقف في لوحة واحدة، دون أن تغادر الصفحة.</p>
+    <form class="sbox" role="search" action="mushaf.html" method="get">
+      <label class="sr" for="q">ابحث في القرآن</label>
+      <input id="q" name="q" type="search" placeholder="ابحث بكلمة من القرآن، أو اكتب: البقرة ٢٥٥" required minlength="2">
+      <button class="btn honey" type="submit">بحث</button>
+    </form>
+    <div class="cta">
+      <a class="btn primary" href="mushaf.html#p=1">افتح المصحف</a>
+      <a class="btn" id="resume" href="mushaf.html" hidden>تابع من حيث توقفت</a>
+    </div>
+  </div>
+  <aside class="quick" aria-label="انتقال سريع">
+    <div style="display:flex;justify-content:space-between;align-items:center"><span class="brand" style="font-weight:600;color:var(--brown)">انتقال سريع</span><span style="font-size:13px;color:var(--quiet)">مصحف المدينة · رواية حفص</span></div>
+    <div class="grid">
+      <label>سورة<select id="gS"></select></label>
+      <label>جزء<select id="gJ"></select></label>
+      <label>صفحة<input id="gP" type="number" min="1" max="604" inputmode="numeric" placeholder="١–٦٠٤"></label>
+    </div>
+    <button class="btn primary" id="go" type="button">انتقل</button>
+    <p style="margin:0;font-size:13px;color:var(--quiet)">يُحفظ موضعك وعلامتك في متصفحك فقط.</p>
+  </aside>
+</section>
+
+<section class="tools" id="tools">
+  <h2>أدوات طالب القرآن</h2>
+  <div class="cards">
+    <a class="card" href="mushaf.html"><div class="t"><span class="n">المصحف التفاعلي</span><span class="badge now">متاح</span></div><p>صفحات مصحف المدينة بخط مجمع الملك فهد، كما في المطبوع للحفظ البصري.</p></a>
+    <a class="card" href="mushaf.html"><div class="t"><span class="n">الاستماع والتكرار</span><span class="badge now">متاح</span></div><p>اختر القارئ والمقطع، وعدد تكرار كل آية والمقطع كاملاً.</p></a>
+    <a class="card" href="mushaf.html"><div class="t"><span class="n">التفسير</span><span class="badge now">متاح</span></div><p>تفاسير معتمدة للآية، مع ذكر الكتاب ومؤلفه تحت النص.</p></a>
+    <a class="card" href="mushaf.html"><div class="t"><span class="n">علامات الوقف</span><span class="badge now">متاح</span></div><p>شرح علامات الوقف في الآية كما في مصحف المدينة.</p></a>
+    <a class="card" href="mushaf.html?q="><div class="t"><span class="n">البحث القرآني</span><span class="badge now">متاح</span></div><p>بحث بالكلمة دون الحاجة لكتابة التشكيل.</p></a>
+    <div class="card"><div class="t"><span class="n">معاني الكلمات</span><span class="badge soon">قريباً</span></div><p>غريب القرآن كلمةً كلمة.</p></div>
+    <div class="card"><div class="t"><span class="n">إعراب القرآن</span><span class="badge soon">قريباً</span></div><p>إعراب الآية من مصدر مذكور.</p></div>
+    <div class="card"><div class="t"><span class="n">أسباب النزول</span><span class="badge soon">قريباً</span></div><p>تظهر فقط للآيات التي لها سبب نزول موثّق.</p></div>
+    <div class="card"><div class="t"><span class="n">المتشابهات اللفظية</span><span class="badge soon">قريباً</span></div><p>الآيات المتقاربة في اللفظ وما يفرق بينها.</p></div>
+    <div class="card"><div class="t"><span class="n">اختبارات الحفظ</span><span class="badge soon">قريباً</span></div><p>أكمل الآية، وما بعدها، وما قبلها.</p></div>
+    <div class="card"><div class="t"><span class="n">خريطة موضوعات السور</span><span class="badge soon">قريباً</span></div><p>مقاطع كل سورة وموضوعاتها.</p></div>
+    <div class="card"><div class="t"><span class="n">مكتبة طالب القرآن</span><span class="badge soon">قريباً</span></div><p>المتون والكتب المسموح بنشرها.</p></div>
+  </div>
+</section>
+
+<footer class="footer" id="sources"><div class="in">
+  <div style="display:flex;flex-direction:column;gap:4px;max-width:760px">
+    <strong style="color:var(--brown)">المصادر</strong>
+    <span>صفحات المصحف وخطوطها: مجمع الملك فهد لطباعة المصحف الشريف (طبعة ١٤٤١هـ) · ترتيب سطور الصفحات: حزمة quran-qcf4 (رخصة MIT) · بيانات الأجزاء والصفحات: حزمة quran-meta (رخصة MIT)</span>
+    <span>نص الآيات للنسخ والبحث: <a href="https://quranenc.com" rel="noopener">موسوعة القرآن الكريم QuranEnc</a> عبر حزمة quran-json (رخصة CC BY-SA 4.0)</span>
+    <span>التفاسير: <a href="https://quranpedia.net" rel="noopener">الموسوعة القرآنية</a> · التلاوات: <a href="https://alquran.cloud" rel="noopener">Al Quran Cloud</a></span>
+  </div>
+  <span style="font-weight:500;color:var(--brown)">إعداد أ. أنس حسام عكيلة – غزة، فلسطين</span>
+</div></footer>
+<script>
+(async () => {
+  const AR = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
+  let last = null; try { last = JSON.parse(localStorage.getItem('mawsua.last')); } catch (e) {}
+  if (last) { const r = document.getElementById('resume'); r.hidden = false; r.href = 'mushaf.html#p=' + last; r.textContent = 'تابع من حيث توقفت · صفحة ' + AR(last); }
+  const M = await fetch('data/meta.json').then((r) => r.json());
+  document.getElementById('gS').innerHTML = '<option value="">—</option>' + M.chapters.map((c, i) => `<option value="${c.p}">${AR(i + 1)}. ${c.n}</option>`).join('');
+  document.getElementById('gJ').innerHTML = '<option value="">—</option>' + M.juz.map(([n, , , p]) => `<option value="${p}">${AR(n)}</option>`).join('');
+  document.getElementById('go').addEventListener('click', () => {
+    const p = +document.getElementById('gP').value || +document.getElementById('gS').value || +document.getElementById('gJ').value || 1;
+    location.href = 'mushaf.html#p=' + Math.min(604, Math.max(1, p));
+  });
+})();
+</script>
+</body>
+</html>
