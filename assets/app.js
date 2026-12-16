@@ -256,7 +256,7 @@ async function renderService(t) {
   else { try { entries = await remoteSvc(t, s, a); } catch (e) { entries = null; } }
   if (!SEL || SEL[0] !== s || SEL[1] !== a || TOOL !== t.key) return;
   if (entries === null) { body.innerHTML = '<p class="empty">هذه الأداة تُجهَّز الآن، وستعمل قريباً بإذن الله.</p>'; return; }
-  if (!entries.length) { body.innerHTML = `<p class="empty">${t.key === 'asbab' ? 'لا يوجد سبب نزول لهذه الآية في الكتب المعتمدة.' : 'لا يوجد كلام على هذه الآية في الكتب المتاحة.'}</p>`; return; }
+  if (!entries.length) { body.innerHTML = `<p class="empty">${t.key === 'asbab' ? 'لم يرد لهذه الآية سبب نزول صحيح في كتاب «صحيح أسباب النزول».' : 'لا يوجد كلام على هذه الآية في الكتب المتاحة.'}</p>`; return; }
   const names = [...new Set(entries.map((e) => e.b || ''))];
   const saved = store.get('book_' + t.key, null);
   let cur = names.includes(saved) ? saved : (names.find((n) => t.prefer.test(n)) || names[0]);
