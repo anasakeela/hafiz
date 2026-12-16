@@ -446,27 +446,39 @@ function startQueue(s, f, t, each, all) {
 }
 /* لكل آية عدة روابط من خادمين؛ إن تعذّر أحدها أو تأخّر انتقلنا إلى التالي */
 const pad3 = (n) => String(n).padStart(3, '0');
+let GOOD = store.get('audioHost', 'every');  // الخادم الذي نجح آخر مرة يُجرَّب أولاً
 function sourcesFor(s, a) {
   const r = RECITERS.find((x) => x[0] === $('reciter').value) || RECITERS[0];
-  const list = [`${EVERY}/${r[0]}/${pad3(s)}${pad3(a)}.mp3`];
-  if (r[1]) for (const rate of ['128', '64', '192']) list.push(`${AUDIO}/${rate}/${r[1]}/${gid(s, a)}.mp3`);
-  return list;
+  const ev = [`${EVERY}/${r[0]}/${pad3(s)}${pad3(a)}.mp3`], isl = [];
+  if (r[1]) for (const rate of ['128', '64']) isl.push(`${AUDIO}/${rate}/${r[1]}/${gid(s, a)}.mp3`);
+  return GOOD === 'isl' ? [...isl, ...ev] : [...ev, ...isl];
 }
 let SRCS = [], si = 0, stallT = 0;
 function trySrc() {
   clearTimeout(stallT);
   if (si >= SRCS.length) { $('aStatus').textContent = 'تعذّر تشغيل التلاوة. تأكد من اتصال الإنترنت ثم اضغط التشغيل مجدداً.'; return; }
+  $('aStatus').textContent = 'جارٍ تحميل التلاوة…';
   audio.src = SRCS[si]; audio.play().catch((e) => { if (e && e.name === 'NotAllowedError') $('aStatus').textContent = 'اضغط زر التشغيل لبدء التلاوة.'; });
-  stallT = setTimeout(() => { if (audio.readyState < 2) { si++; trySrc(); } }, 12000);
+  stallT = setTimeout(() => { if (audio.readyState < 2) { si++; trySrc(); } }, 6000);
 }
-audio.addEventListener('playing', () => clearTimeout(stallT));
+/* تحميل الآية التالية مسبقاً حتى يكون الانتقال إليها فورياً */
+const pre = new Audio(); pre.preload = 'auto'; pre.muted = true;
+function preloadNext() {
+  if (!queue.length) return;
+  const nx = queue[qi + 1] || (ALL !== 1 ? queue[0] : null); if (!nx) return;
+  const u = sourcesFor(nx[0], nx[1])[0]; if (pre.src !== u) { pre.src = u; pre.load(); }
+}
+audio.addEventListener('playing', () => {
+  clearTimeout(stallT); status();
+  const h = /everyayah/.test(audio.src) ? 'every' : 'isl'; if (h !== GOOD) { GOOD = h; store.set('audioHost', h); }
+  preloadNext();
+});
 function playCurrent() {
   const [s, a] = queue[qi];
   PLAYING = [s, a];
   SRCS = sourcesFor(s, a); si = 0; trySrc();
   const p = pageOf(s, a);
   if (p !== PAGE) showPage(p); else paint();
-  status();
 }
 function status() {
   if (!PLAYING) { $('aStatus').textContent = ''; return; }
