@@ -224,3 +224,19 @@ body.night .ts .ok-words{color:#9FD18F}
 .tsmsg.good{background:#E3EFD9;color:#2E4A1C}.tsmsg.bad{background:#F6E0D8;color:#6B2A14}
 .tsmsg .q{font-size:1.35em}
 .btn[hidden],.acts[hidden]{display:none}
+/* أيقونات الأدوات أصغر وأخف */
+.toolgrid{gap:6px;padding:8px}
+.tool{min-height:58px;padding:6px 2px;gap:3px;font-size:12px;border-radius:12px}
+.tool svg{width:19px;height:19px}
+.advtoggle{min-height:36px;font-size:13.5px}
+@media (max-width: 960px){
+  .tools .toolgrid{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:6px}
+  .tool{min-height:52px;font-size:11px;line-height:1.25}
+  .tool svg{width:18px;height:18px}
+}
+/* الجوال بالعرض: الصفحة بعرض الشاشة مع تمرير عمودي */
+@media (max-width: 960px) and (orientation: landscape){
+  .mushaf{overflow-y:auto}
+  .pager{flex:none}
+  .page{height:auto}
+}

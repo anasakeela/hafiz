@@ -69,7 +69,8 @@ function loadFont(f) {
 /* ================= المصحف ================= */
 function fontSize() {
   const w = $('page').clientWidth - 22;
-  if (isMobile()) { const n = (PAGEDATA && PAGEDATA.l.length) || 15; return Math.max(12, Math.min(w / (LINE_EM + 0.3), linesSpace() / (n * 1.62))); }
+  if (isMobile() && !landscape()) { const n = (PAGEDATA && PAGEDATA.l.length) || 15; return Math.max(12, Math.min(w / (LINE_EM + 0.3), linesSpace() / (n * 1.62))); }
+  if (isMobile()) return Math.max(13, Math.min(w / (LINE_EM + 0.3), 34));  // الجوال بالعرض
   const h = window.innerHeight - 215;
   return Math.max(13, Math.min(w / (LINE_EM + 0.3), h / 27.5));
 }
@@ -78,6 +79,7 @@ function linesSpace() {
   const pg = $('page'), cs = getComputedStyle(pg);
   return pg.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - document.querySelector('.page-top').offsetHeight - $('pgNum').offsetHeight - 14;
 }
+function landscape() { return window.innerWidth > window.innerHeight; }
 function fitScreen() { document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px'); }
 fitScreen();
 async function showPage(p) {
@@ -114,7 +116,7 @@ function drawPage() {
   box.style.width = Math.round(fs * (LINE_EM + 0.3)) + 'px';
   box.style.margin = '0 auto';
   box.style.fontFamily = `'QCF${PAGEDATA.f}', serif`;
-  const lh = isMobile() ? Math.max(fs * 1.5, linesSpace() / PAGEDATA.l.length) : fs * 1.78;
+  const lh = isMobile() && !landscape() ? Math.max(fs * 1.5, linesSpace() / PAGEDATA.l.length) : fs * 1.78;
   box.innerHTML = '';
   for (const L of PAGEDATA.l) {
     const d = document.createElement('div');
