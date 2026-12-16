@@ -182,9 +182,9 @@ const ICON = {
   share: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 11l7.6-3.8M8.2 13l7.6 3.8"/>'
 };
 const TOOLS = [
-  { key: 'tafsir', label: 'التفسير', svc: true, field: 'كتاب التفسير', prefer: /الجلالين|الميسر|المختصر|ابن كثير/ },
+  { key: 'tafsir', label: 'التفسير', svc: true, books: true, field: 'كتاب التفسير', prefer: /الجلالين|الميسر|المختصر|ابن كثير/ },
   { key: 'meanings', label: 'معاني الكلمات', svc: true, field: 'كتاب الغريب', prefer: /غريب|السراج|المفردات/ },
-  { key: 'e3rab', label: 'الإعراب', svc: true, field: 'كتاب الإعراب', prefer: /التبيان|الدر المصون|مشكل/ },
+  { key: 'e3rab', label: 'الإعراب', svc: true, books: true, field: 'كتاب الإعراب', prefer: /التبيان|الدر المصون|مشكل/ },
   { key: 'asbab', label: 'أسباب النزول', svc: true, field: 'الكتاب', prefer: /الواحدي|أسباب النزول/ },
   { key: 'similar', label: 'المتشابهات', svc: true, field: 'المصدر', prefer: /./ },
   { key: 'topics', label: 'الموضوعات', svc: true, field: 'المصدر', prefer: /./ },
@@ -212,6 +212,7 @@ function renderTool() {
   $('paneAyah').textContent = SEL ? `${sName(SEL[0])} · الآية ${AR(SEL[1])}` : '';
   const body = $('paneBody');
   if ((t.svc || t.ayah) && !SEL) { body.innerHTML = '<p class="empty">اضغط على أي آية في المصحف لتظهر هنا.</p>'; return; }
+  if (t.books) return renderBooks(t);
   if (t.svc) return renderService(t);
   ({ waqf: renderWaqf, repeat: renderRepeat, search: renderSearch, test: renderTest, library: renderLibrary, share: renderShare })[t.key]();
 }
@@ -261,6 +262,36 @@ async function renderService(t) {
   body.innerHTML = (names.length > 1 ? `<label class="field">${t.field}<select id="svcBook">${names.map((n) => `<option>${esc(n)}</option>`).join('')}</select></label>` : '') +
     '<div class="box" id="svcText"></div><div class="src" id="svcSrc"></div>';
   if (names.length > 1) { $('svcBook').value = cur; $('svcBook').addEventListener('change', (e) => { cur = e.target.value; store.set('book_' + t.key, cur); draw(); }); }
+  draw();
+}
+
+/* ---- كتب كاملة محفوظة في الموقع (التفسير والإعراب): ملف لكل كتاب ولكل سورة ---- */
+const bookCache = {};
+const booksOf = (key) => (bookCache[key] ||= getJSON(`data/svc/${key}/books.json`).catch(() => null));
+const bookSurah = (key, id, s) => (bookCache[`${key}/${id}/${s}`] ||= getJSON(`data/svc/${key}/${id}/${pad(s)}.json`).catch(() => null));
+const fmtBook = (t) => esc(t).replace(/\[\[([\s\S]*?)\]\]/g, '<small class="fn">[$1]</small>');
+async function renderBooks(t) {
+  const [s, a] = SEL, body = $('paneBody');
+  const books = await booksOf(t.key);
+  if (!books) return renderService(t);
+  const saved = store.get('bk_' + t.key, books[0].id);
+  body.innerHTML = (books.length > 1 ? `<label class="field">${t.field}<select id="svcBook">${books.map((b) => `<option value="${b.id}">${esc(b.b)}</option>`).join('')}</select></label>` : '') +
+    '<div class="box" id="svcText"></div><div class="src" id="svcSrc"></div>';
+  const sel = $('svcBook');
+  if (sel) { sel.value = books.some((b) => b.id === saved) ? saved : books[0].id; sel.onchange = () => { store.set('bk_' + t.key, sel.value); draw(); }; }
+  async function draw() {
+    const bk = books.find((b) => b.id === (sel ? sel.value : books[0].id));
+    $('svcText').textContent = 'جارٍ التحميل…'; $('svcSrc').textContent = '';
+    const data = await bookSurah(t.key, bk.id, s);
+    if (!SEL || SEL[0] !== s || SEL[1] !== a || TOOL !== t.key || (sel && sel.value !== bk.id)) return;
+    let v = data && data[a], from = a, to = a;
+    if (typeof v === 'number') { from = v; v = data[v]; }
+    if (Array.isArray(v)) { to = v[1]; v = v[0]; }
+    const head = to > from ? `<p class="grp">الكلام على الآيات ${AR(from)}–${AR(to)} مجتمعة:</p>` : '';
+    $('svcText').innerHTML = v ? head + fmtBook(v) : (data ? 'لم يتكلم المؤلف في هذا الكتاب على هذه الآية بكلام مستقل؛ اختر كتاباً آخر من القائمة.' : 'تعذّر تحميل الكتاب الآن. تأكد من الاتصال ثم أعد المحاولة.');
+    $('svcSrc').innerHTML = 'المصدر: ' + esc(bk.b) + ' — ' + esc(bk.au);
+    $('svcText').scrollTop = 0;
+  }
   draw();
 }
 

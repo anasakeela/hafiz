@@ -16,4 +16,5 @@ Third-party materials (remain the property of their owners, under their own term
 - data/pages/ — derived from quran-qcf4, MIT License (see data/LICENSE-quran-qcf4.md)
 - data/meta.json — derived from quran-meta, MIT License
 - data/surah/, data/search.json — Quran text from QuranEnc via quran-json, CC BY-SA 4.0
-- data/svc/ — من بيانات «الموسوعة القرآنية» quranpedia.net (نسخة 2026-12-12)، وتبقى الأعمال المعاصرة فيها لأصحابها
+- data/svc/meanings, similar, topics — من بيانات «الموسوعة القرآنية» quranpedia.net (نسخة 2026-12-12)، وتبقى الأعمال المعاصرة فيها لأصحابها
+- data/svc/tafsir, e3rab — نصوص الكتب من مجموعة Tafsir API (github.com/spa5k/tafsir_api، رخصة MIT) عن QUL – ترتيل؛ والكتب التراثية في الملك العام، و«المختصر» لمركز تفسير

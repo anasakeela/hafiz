@@ -91,3 +91,5 @@ svg[hidden]{display:none}
 .ref{min-height:34px;padding:0 10px;border-radius:99px;border:1px solid var(--line2);background:#fff;color:var(--brown);cursor:pointer;font-size:13px}
 .ref:hover{background:var(--honey-soft)}
 .sep{border:0;border-top:1px dashed var(--line2);margin:12px 0}
+.box .fn{color:var(--quiet);font-size:.82em}
+.box .grp{margin:0 0 6px;color:var(--muted);font-size:13px;white-space:normal}
