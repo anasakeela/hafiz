@@ -1,4 +1,4 @@
-/* مصحف طالب القرآن — الشاشة الواحدة
+/* مصحف الحافظ — الشاشة الواحدة
    إعداد أ. أنس حسام عكيلة */
 (() => {
 'use strict';
@@ -48,7 +48,7 @@ const store = {
 const getJSON = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
 const pad = (n) => String(n).padStart(3, '0');
 
-let META, PAGE = 1, PAGEDATA = null, SEL = null, PLAYING = null, TOOL = store.get('tool', 'tafsir');
+let META, PAGE = 1, PAGEDATA = null, SEL = null, SEL_AUTO = false, PLAYING = null, TOOL = store.get('tool', 'tafsir');
 const surahCache = {}, fontsLoaded = new Map();
 const surahText = (s) => surahCache[s] || (surahCache[s] = getJSON(`data/surah/${pad(s)}.json`));
 const gid = (s, a) => META.start[s - 1] + a;
@@ -69,9 +69,17 @@ function loadFont(f) {
 /* ================= المصحف ================= */
 function fontSize() {
   const w = $('page').clientWidth - 22;
-  const h = isMobile() ? window.innerHeight - document.querySelector('.appbar').offsetHeight - 78 : window.innerHeight - 215;
+  if (isMobile()) { const n = (PAGEDATA && PAGEDATA.l.length) || 15; return Math.max(12, Math.min(w / (LINE_EM + 0.3), linesSpace() / (n * 1.62))); }
+  const h = window.innerHeight - 215;
   return Math.max(13, Math.min(w / (LINE_EM + 0.3), h / 27.5));
 }
+/* الجوال: المساحة المتاحة للأسطر داخل الصفحة، لتملأ الصفحة الشاشة بلا فراغ */
+function linesSpace() {
+  const pg = $('page'), cs = getComputedStyle(pg);
+  return pg.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - document.querySelector('.page-top').offsetHeight - $('pgNum').offsetHeight - 14;
+}
+function fitScreen() { document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px'); }
+fitScreen();
 async function showPage(p) {
   p = Math.min(604, Math.max(1, p | 0));
   PAGE = p; store.set('last', p);
@@ -106,7 +114,7 @@ function drawPage() {
   box.style.width = Math.round(fs * (LINE_EM + 0.3)) + 'px';
   box.style.margin = '0 auto';
   box.style.fontFamily = `'QCF${PAGEDATA.f}', serif`;
-  const lh = fs * 1.78;
+  const lh = isMobile() ? Math.max(fs * 1.5, linesSpace() / PAGEDATA.l.length) : fs * 1.78;
   box.innerHTML = '';
   for (const L of PAGEDATA.l) {
     const d = document.createElement('div');
@@ -151,15 +159,15 @@ function paint() {
       box.appendChild(h);
     });
   };
-  mark(SEL, 'sel');
-  if (PLAYING && !(SEL && PLAYING[0] === SEL[0] && PLAYING[1] === SEL[1])) mark(PLAYING, 'play');
+  if (!SEL_AUTO) mark(SEL, 'sel');
+  if (PLAYING && (SEL_AUTO || !(SEL && PLAYING[0] === SEL[0] && PLAYING[1] === SEL[1]))) mark(PLAYING, 'play');
 }
 $('lines').addEventListener('click', (e) => {
   const w = e.target.closest('.w[data-s]');
   if (w) selectAyah(+w.dataset.s, +w.dataset.a);
 });
 function selectAyah(s, a, noScroll) {
-  SEL = [s, a];
+  SEL = [s, a]; SEL_AUTO = false;
   history.replaceState(null, '', `#${s}:${a}`);
   $('selSurah').value = s;
   paint(); renderTool();
@@ -179,57 +187,73 @@ const ICON = {
   search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
   test: '<path d="M9 11l2 2 4-4"/><rect x="4" y="4" width="16" height="16" rx="3"/>',
   library: '<path d="M5 4h4v16H5zM10 4h4v16h-4z"/><path d="M15.5 5l3.5-1 2.5 15-3.5 1z"/>',
+  theme: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  install: '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3"/>',
+  feedback: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
   share: '<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 11l7.6-3.8M8.2 13l7.6 3.8"/>'
 };
 const TOOLS = [
+  // القراءة والحفظ
   { key: 'tafsir', label: 'التفسير', svc: true, books: true, field: 'كتاب التفسير', prefer: /الجلالين|الميسر|المختصر|ابن كثير/ },
   { key: 'meanings', label: 'معاني الكلمات', svc: true, field: 'كتاب الغريب', prefer: /غريب|السراج|المفردات/ },
-  { key: 'e3rab', label: 'الإعراب', svc: true, books: true, field: 'كتاب الإعراب', prefer: /التبيان|الدر المصون|مشكل/ },
-  { key: 'asbab', label: 'أسباب النزول', svc: true, field: 'الكتاب', prefer: /الواحدي|أسباب النزول/ },
-  { key: 'similar', label: 'المتشابهات', svc: true, field: 'المصدر', prefer: /./ },
-  { key: 'topics', label: 'الموضوعات', svc: true, field: 'المصدر', prefer: /./ },
-  { key: 'waqf', label: 'الوقف والابتداء', ayah: true },
   { key: 'repeat', label: 'التكرار' },
-  { key: 'search', label: 'البحث' },
   { key: 'test', label: 'اختبار الحفظ' },
-  { key: 'library', label: 'المكتبة' },
-  { key: 'share', label: 'نسخ ومشاركة', ayah: true }
+  { key: 'similar', label: 'المتشابهات', svc: true, field: 'المصدر', prefer: /./ },
+  { key: 'search', label: 'البحث' },
+  // إعدادات متقدمة
+  { key: 'e3rab', label: 'الإعراب', adv: true, svc: true, books: true, field: 'كتاب الإعراب', prefer: /التبيان|الدر المصون|مشكل/ },
+  { key: 'asbab', label: 'أسباب النزول', adv: true, svc: true, field: 'الكتاب', prefer: /الواحدي|أسباب النزول/ },
+  { key: 'topics', label: 'الموضوعات', adv: true, svc: true, field: 'المصدر', prefer: /./ },
+  { key: 'waqf', label: 'الوقف والابتداء', adv: true, ayah: true },
+  { key: 'library', label: 'المكتبة', adv: true },
+  { key: 'share', label: 'نسخ ومشاركة', adv: true, ayah: true },
+  { key: 'theme', label: 'الوضع الليلي', adv: true, action: true },
+  { key: 'install', label: 'ثبّت التطبيق', adv: true },
+  { key: 'feedback', label: 'أرسل رأيك', adv: true }
 ];
 const PRINTED = [
   { match: /التبيان في إعراب القرآن/, url: 'https://archive.org/details/tfiqtfiq', label: 'النسخة المطبوعة المصوّرة: تحقيق علي محمد البجاوي، ط. عيسى البابي الحلبي' }
 ];
-function buildQuick() {
-  document.querySelectorAll('.qbtn[data-k]').forEach((b) => { b.onclick = () => {
-    TOOL = b.dataset.k; store.set('tool', TOOL); renderTool();
-    document.querySelector('.toolpane').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }; });
-  $('moreBtn').onclick = () => {
-    const on = document.body.classList.toggle('adv'); $('moreBtn').setAttribute('aria-expanded', on);
-    if (on) $('toolgrid').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-  };
-}
+const toolBtn = (t) => `<button class="tool" role="tab" type="button" data-k="${t.key}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[t.key]}</svg><span>${t.label}</span></button>`;
 function buildTools() {
-  buildQuick();
-  $('toolgrid').innerHTML = TOOLS.map((t) => `<button class="tool" role="tab" type="button" data-k="${t.key}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[t.key]}</svg><span>${t.label}</span></button>`).join('');
+  $('toolgrid').innerHTML = TOOLS.filter((t) => !t.adv).map(toolBtn).join('') +
+    `<button class="advtoggle" type="button" id="advBtn" aria-expanded="false"><span>إعدادات متقدمة</span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>` +
+    `<div class="advgrid" id="advgrid" hidden>${TOOLS.filter((t) => t.adv).map(toolBtn).join('')}</div>`;
+  if (TOOLS.find((t) => t.key === TOOL && t.adv)) { $('advgrid').hidden = false; $('advBtn').setAttribute('aria-expanded', true); }
+  themeLabel();
   $('toolgrid').addEventListener('click', (e) => {
+    if (e.target.closest('#advBtn')) { const on = $('advgrid').hidden; $('advgrid').hidden = !on; $('advBtn').setAttribute('aria-expanded', on); return; }
     const b = e.target.closest('.tool'); if (!b) return;
+    if (b.dataset.k === 'theme') { setTheme(!document.body.classList.contains('night')); return; }
     TOOL = b.dataset.k; store.set('tool', TOOL); renderTool();
     if (isMobile()) document.querySelector('.toolpane').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 }
+/* ---- الوضع الليلي والنهاري ---- */
+function themeLabel() {
+  const b = document.querySelector('.tool[data-k=theme]'); if (!b) return;
+  const night = document.body.classList.contains('night');
+  b.querySelector('span').textContent = night ? 'الوضع النهاري' : 'الوضع الليلي';
+  b.querySelector('svg').innerHTML = night ? ICON.sun : ICON.theme;
+}
+function setTheme(night) {
+  document.body.classList.toggle('night', night); store.set('night', night); themeLabel();
+  document.querySelector('meta[name=theme-color]').content = night ? '#1B140D' : '#C8913A';
+}
 function renderTool() {
-  [...$('toolgrid').children, ...document.querySelectorAll('.qbtn[data-k]')].forEach((b) => b.setAttribute('aria-selected', b.dataset.k === TOOL));
+  document.querySelectorAll('.tool[data-k]').forEach((b) => b.setAttribute('aria-selected', b.dataset.k === TOOL));
   const t = TOOLS.find((x) => x.key === TOOL) || TOOLS[0];
   $('paneTitle').textContent = t.label;
   $('paneAyah').textContent = SEL ? `${sName(SEL[0])} · الآية ${AR(SEL[1])}` : '';
   const body = $('paneBody');
   if ((t.svc || t.ayah) && !SEL) {
     if (!PAGEDATA) { body.innerHTML = '<p class="empty">جارٍ التحميل…</p>'; return; }
-    SEL = firstAyah(); $('paneAyah').textContent = `${sName(SEL[0])} · الآية ${AR(SEL[1])}`; paint();  // أول آية في الصفحة
+    SEL = firstAyah(); SEL_AUTO = true; $('paneAyah').textContent = `${sName(SEL[0])} · الآية ${AR(SEL[1])}`;  // أول آية في الصفحة، دون تظليل
   }
   if (t.books) return renderBooks(t);
   if (t.svc) return renderService(t);
-  ({ waqf: renderWaqf, repeat: renderRepeat, search: renderSearch, test: renderTest, library: renderLibrary, share: renderShare })[t.key]();
+  ({ waqf: renderWaqf, repeat: renderRepeat, search: renderSearch, test: renderTest, library: renderLibrary, share: renderShare, install: renderInstall, feedback: renderFeedback })[t.key]();
 }
 
 /* ---- خدمات الآية: من بيانات الموقع أولاً ---- */
@@ -308,6 +332,38 @@ async function renderBooks(t) {
     $('svcText').scrollTop = 0;
   }
   draw();
+}
+
+/* ---- ثبّت التطبيق ---- */
+let INSTALL = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); INSTALL = e; if (TOOL === 'install') renderInstall(); });
+window.addEventListener('appinstalled', () => { INSTALL = null; if (TOOL === 'install') renderInstall(); });
+function renderInstall() {
+  const ua = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && 'ontouchend' in document), android = /Android/.test(ua);
+  const done = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const sec = (id, title, open, steps) => `<details class="howto"${open ? ' open' : ''}><summary>${title}</summary><ol>${steps.map((x) => `<li>${x}</li>`).join('')}</ol></details>`;
+  $('paneBody').innerHTML = (done ? '<p class="okmsg">التطبيق مثبّت على جهازك، وأنت تستعمله الآن.</p>' : '') +
+    (INSTALL && !done ? '<div class="acts"><button class="btn primary" id="instNow" type="button">ثبّت الآن</button></div>' : '') +
+    '<p style="margin:0 0 10px;color:var(--muted)">بعد التثبيت تظهر أيقونة «مصحف الحافظ» على جهازك، ويُفتح كتطبيق مستقل بملء الشاشة.</p>' +
+    sec('a', 'الجوال الأندرويد (متصفح كروم)', android, ['افتح الموقع في متصفح <b>كروم</b>.', 'اضغط زر القائمة <b>⋮</b> أعلى الشاشة.', 'اختر <b>«تثبيت التطبيق»</b> أو <b>«إضافة إلى الشاشة الرئيسية»</b>.', 'اضغط <b>«تثبيت»</b>، فتظهر الأيقونة مع تطبيقاتك.']) +
+    sec('i', 'الآيفون والآيباد (متصفح سفاري)', ios, ['افتح الموقع في متصفح <b>سفاري</b> (لا يعمل التثبيت من غيره على الآيفون).', 'اضغط زر <b>المشاركة</b> (مربع يخرج منه سهم) أسفل الشاشة.', 'انزل في القائمة واختر <b>«إضافة إلى الشاشة الرئيسية»</b>.', 'اضغط <b>«إضافة»</b> أعلى الشاشة.']) +
+    sec('d', 'الحاسوب (كروم أو إيدج)', !ios && !android, ['افتح الموقع في <b>كروم</b> أو <b>إيدج</b>.', 'اضغط أيقونة <b>التثبيت</b> الصغيرة في آخر شريط العنوان (شاشة عليها سهم).', 'أو من القائمة <b>⋮</b> اختر <b>«تثبيت مصحف الحافظ»</b>.', 'يظهر التطبيق على سطح المكتب وفي قائمة البرامج.']) +
+    sec('n', 'ملاحظات', false, ['التثبيت مجاني، ولا يحتاج إلى متجر ولا إلى حساب.', 'صفحات المصحف التي فتحتها تُحفظ في جهازك، فتفتح بعد ذلك أسرع.', 'التلاوة تحتاج إلى الإنترنت.', 'لإزالة التطبيق: اضغط على أيقونته مطوّلاً ثم اختر «إزالة».']);
+  const b = $('instNow'); if (b) b.onclick = async () => { INSTALL.prompt(); await INSTALL.userChoice; INSTALL = null; renderInstall(); };
+}
+
+/* ---- أرسل رأيك ---- */
+const WA = '970597198376';
+function renderFeedback() {
+  $('paneBody').innerHTML = `<p style="margin:0 0 10px;color:var(--muted)">رأيك يهمنا: ملاحظة، خطأ وجدته، أو فكرة لتحسين «مصحف الحافظ». تُرسل الرسالة عبر واتساب إلى معدّ الموقع.</p>
+    <label class="field">نوع الرسالة<select id="fbType"><option>اقتراح</option><option>ملاحظة على خطأ</option><option>شكر ودعاء</option><option>أخرى</option></select></label>
+    <label class="field">رسالتك<textarea id="fbText" rows="5" class="search" style="min-height:120px;padding:10px 12px;resize:vertical"></textarea></label>
+    <div class="acts"><button class="btn primary" id="fbSend" type="button">أرسل عبر واتساب</button></div>`;
+  $('fbSend').onclick = () => {
+    const txt = $('fbText').value.trim(); if (!txt) { $('fbText').focus(); return; }
+    const where = SEL ? `\n(عند: ${sName(SEL[0])} ${SEL[1]})` : '';
+    window.open(`https://wa.me/${WA}?text=${encodeURIComponent(`مصحف الحافظ — ${$('fbType').value}:\n${txt}${where}`)}`, '_blank', 'noopener');
+  };
 }
 
 /* ---- الوقف ---- */
@@ -496,7 +552,7 @@ function playCurrent() {
   // الآية التي وصلتها التلاوة تصبح الآية المختارة، وتظهر تفاصيلها تحت
   const follow = () => {
     if (!PLAYING || PLAYING[0] !== s || PLAYING[1] !== a) return;
-    SEL = [s, a]; $('selSurah').value = s; history.replaceState(null, '', `#${s}:${a}`); paint();
+    SEL = [s, a]; SEL_AUTO = false; $('selSurah').value = s; history.replaceState(null, '', `#${s}:${a}`); paint();
     const t = TOOLS.find((x) => x.key === TOOL);
     if (t && (t.svc || t.ayah)) renderTool(); else $('paneAyah').textContent = '';
   };
@@ -577,7 +633,8 @@ document.addEventListener('keydown', (e) => {
 let tx = null;
 $('page').addEventListener('touchstart', (e) => { tx = e.touches[0].clientX; }, { passive: true });
 $('page').addEventListener('touchend', (e) => { if (tx === null) return; const dx = e.changedTouches[0].clientX - tx; tx = null; if (Math.abs(dx) > 60) flip(PAGE + (dx > 0 ? 1 : -1)); });
-let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => PAGEDATA && drawPage(), 150); });
+let rz; window.addEventListener('resize', () => { fitScreen(); clearTimeout(rz); rz = setTimeout(() => PAGEDATA && drawPage(), 150); });
+window.addEventListener('orientationchange', () => setTimeout(() => { fitScreen(); PAGEDATA && drawPage(); }, 300));
 
 /* ================= الجوال: الدرج الجانبي ================= */
 const MQ = window.matchMedia('(max-width: 960px)');
@@ -602,6 +659,8 @@ placeForScreen();
 /* ================= البداية ================= */
 (async () => {
   META = await getJSON('data/meta.json');
+  if (store.get('night', false)) setTheme(true);
+  if (TOOL === 'theme') TOOL = 'tafsir';
   buildPickers(); buildTools(); loadReciters();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
   const h = decodeURIComponent(location.hash.slice(1)), qs = new URLSearchParams(location.search);
