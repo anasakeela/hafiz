@@ -9,6 +9,38 @@ const plain = (t) => { const d = document.createElement('div'); d.innerHTML = t;
 const LINE_EM = 41236 / 2500;
 const QP = 'https://api.quranpedia.net/v1';
 const AUDIO = 'https://cdn.islamic.network/quran/audio';
+const EVERY = 'https://everyayah.com/data';
+/* القرّاء (رواية حفص): [مجلد everyayah، معرّف islamic.network أو فارغ، الاسم] */
+const RECITERS = [
+  ['Alafasy_128kbps', 'ar.alafasy', 'مشاري العفاسي'],
+  ['Husary_128kbps', 'ar.husary', 'محمود خليل الحصري (مرتّل)'],
+  ['Husary_128kbps_Mujawwad', 'ar.husarymujawwad', 'محمود خليل الحصري (مجوّد)'],
+  ['Husary_Muallim_128kbps', '', 'محمود خليل الحصري (المصحف المعلّم)'],
+  ['Minshawy_Murattal_128kbps', '', 'محمد صديق المنشاوي (مرتّل)'],
+  ['Minshawy_Mujawwad_192kbps', '', 'محمد صديق المنشاوي (مجوّد)'],
+  ['Abdul_Basit_Murattal_192kbps', '', 'عبد الباسط عبد الصمد (مرتّل)'],
+  ['Abdul_Basit_Mujawwad_128kbps', '', 'عبد الباسط عبد الصمد (مجوّد)'],
+  ['Mohammad_al_Tablaway_128kbps', '', 'محمد محمود الطبلاوي'],
+  ['Mustafa_Ismail_48kbps', '', 'مصطفى إسماعيل'],
+  ['Ayman_Sowaid_64kbps', 'ar.aymanswoaid', 'أيمن سويد'],
+  ['Abdurrahmaan_As-Sudais_192kbps', 'ar.abdurrahmaansudais', 'عبد الرحمن السديس'],
+  ['Saood_ash-Shuraym_128kbps', 'ar.saoodshuraym', 'سعود الشريم'],
+  ['MaherAlMuaiqly128kbps', 'ar.mahermuaiqly', 'ماهر المعيقلي'],
+  ['Yasser_Ad-Dussary_128kbps', '', 'ياسر الدوسري'],
+  ['Ghamadi_40kbps', '', 'سعد الغامدي'],
+  ['Abu_Bakr_Ash-Shaatree_128kbps', 'ar.shaatree', 'أبو بكر الشاطري'],
+  ['Hudhaify_128kbps', 'ar.hudhaify', 'علي بن عبد الرحمن الحذيفي'],
+  ['Muhammad_Ayyoub_128kbps', 'ar.muhammadayyoub', 'محمد أيوب'],
+  ['Muhammad_Jibreel_128kbps', 'ar.muhammadjibreel', 'محمد جبريل'],
+  ['Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net', 'ar.ahmedajamy', 'أحمد بن علي العجمي'],
+  ['Abdullah_Basfar_192kbps', 'ar.abdullahbasfar', 'عبد الله بصفر'],
+  ['Hani_Rifai_192kbps', 'ar.hanirifai', 'هاني الرفاعي'],
+  ['Ibrahim_Akhdar_64kbps', 'ar.ibrahimakhbar', 'إبراهيم الأخضر'],
+  ['Nasser_Alqatami_128kbps', '', 'ناصر القطامي'],
+  ['Salah_Al_Budair_128kbps', '', 'صلاح البدير'],
+  ['Khaalid_Abdullaah_al-Qahtaanee_192kbps', '', 'خالد القحطاني'],
+  ['Fares_Abbad_64kbps', '', 'فارس عباد'],
+];
 const store = {
   get(k, d) { try { const v = localStorage.getItem('mawsua.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('mawsua.' + k, JSON.stringify(v)); } catch (e) {} }
@@ -381,11 +413,26 @@ function startQueue(s, f, t, each, all) {
   queue = []; for (let a = f; a <= t; a++) queue.push([s, a]);
   qi = 0; rep = 0; round = 0; EACH = each; ALL = all; playCurrent();
 }
-const srcFor = (s, a, rate) => `${AUDIO}/${rate}/${$('reciter').value}/${gid(s, a)}.mp3`;
+/* لكل آية عدة روابط من خادمين؛ إن تعذّر أحدها أو تأخّر انتقلنا إلى التالي */
+const pad3 = (n) => String(n).padStart(3, '0');
+function sourcesFor(s, a) {
+  const r = RECITERS.find((x) => x[0] === $('reciter').value) || RECITERS[0];
+  const list = [`${EVERY}/${r[0]}/${pad3(s)}${pad3(a)}.mp3`];
+  if (r[1]) for (const rate of ['128', '64', '192']) list.push(`${AUDIO}/${rate}/${r[1]}/${gid(s, a)}.mp3`);
+  return list;
+}
+let SRCS = [], si = 0, stallT = 0;
+function trySrc() {
+  clearTimeout(stallT);
+  if (si >= SRCS.length) { $('aStatus').textContent = 'تعذّر تشغيل التلاوة. تأكد من اتصال الإنترنت ثم اضغط التشغيل مجدداً.'; return; }
+  audio.src = SRCS[si]; audio.play().catch((e) => { if (e && e.name === 'NotAllowedError') $('aStatus').textContent = 'اضغط زر التشغيل لبدء التلاوة.'; });
+  stallT = setTimeout(() => { if (audio.readyState < 2) { si++; trySrc(); } }, 12000);
+}
+audio.addEventListener('playing', () => clearTimeout(stallT));
 function playCurrent() {
   const [s, a] = queue[qi];
   PLAYING = [s, a];
-  audio.dataset.rate = '128'; audio.src = srcFor(s, a, 128); audio.play().catch(() => {});
+  SRCS = sourcesFor(s, a); si = 0; trySrc();
   const p = pageOf(s, a);
   if (p !== PAGE) showPage(p); else paint();
   status();
@@ -395,10 +442,8 @@ function status() {
   $('aStatus').textContent = `${sName(PLAYING[0])} ${AR(PLAYING[1])}` + (EACH > 1 ? ` · ${AR(rep + 1)}/${AR(EACH)}` : '');
 }
 audio.addEventListener('error', () => {
-  if (!queue.length) return;
-  const rates = ['128', '64', '192', '48', '32'], nx = rates[rates.indexOf(audio.dataset.rate) + 1];
-  if (nx) { audio.dataset.rate = nx; const [s, a] = queue[qi]; audio.src = srcFor(s, a, nx); audio.play().catch(() => {}); }
-  else $('aStatus').textContent = 'تعذّر تشغيل التلاوة.';
+  if (!queue.length || !audio.getAttribute('src')) return;
+  si++; trySrc();
 });
 audio.addEventListener('ended', () => {
   rep++;
@@ -413,7 +458,7 @@ audio.addEventListener('ended', () => {
 });
 function setIcon() { const p = isPlaying(); $('icoPlay').hidden = p; $('icoPause').hidden = !p; $('pPlay').setAttribute('aria-label', p ? 'إيقاف مؤقت' : 'تشغيل'); }
 audio.addEventListener('play', setIcon); audio.addEventListener('pause', setIcon);
-function stop() { audio.pause(); audio.removeAttribute('src'); queue = []; PLAYING = null; paint(); setIcon(); status(); }
+function stop() { clearTimeout(stallT); audio.pause(); audio.removeAttribute('src'); queue = []; PLAYING = null; paint(); setIcon(); status(); }
 $('pPlay').addEventListener('click', () => {
   if (isPlaying()) { audio.pause(); return; }
   if (queue.length && audio.getAttribute('src')) { audio.play(); return; }
@@ -429,14 +474,11 @@ const step = (d) => {
 $('pPrev').addEventListener('click', () => step(-1));
 $('pNext').addEventListener('click', () => step(1));
 $('reciter').addEventListener('change', () => { store.set('reciter', $('reciter').value); if (queue.length) playCurrent(); });
-async function loadReciters() {
-  const saved = store.get('reciter', 'ar.alafasy');
-  try {
-    const r = await getJSON('https://api.alquran.cloud/v1/edition/format/audio');
-    const list = (r.data || []).filter((e) => e.language === 'ar' && e.type === 'versebyverse');
-    if (list.length) $('reciter').innerHTML = list.map((e) => `<option value="${esc(e.identifier)}">${esc(e.name)}</option>`).join('');
-  } catch (e) {}
-  if ([...$('reciter').options].some((o) => o.value === saved)) $('reciter').value = saved;
+function loadReciters() {
+  let saved = store.get('reciter', 'Alafasy_128kbps');
+  const old = RECITERS.find((x) => x[1] && x[1] === saved); if (old) saved = old[0];  // اختيار محفوظ بالصيغة القديمة
+  $('reciter').innerHTML = RECITERS.map((r) => `<option value="${esc(r[0])}">${esc(r[2])}</option>`).join('');
+  if (RECITERS.some((r) => r[0] === saved)) $('reciter').value = saved;
 }
 
 /* ================= أعلى الشاشة والتنقل ================= */
