@@ -501,7 +501,7 @@ audio.addEventListener('error', () => {
 });
 audio.addEventListener('ended', () => {
   rep++;
-  if (rep < EACH) { audio.currentTime = 0; audio.play(); status(); return; }
+  if (rep < EACH) { audio.currentTime = 0; audio.play().catch(() => {}); status(); return; }
   rep = 0; qi++;
   if (qi >= queue.length) {
     round++;
@@ -515,7 +515,7 @@ audio.addEventListener('play', setIcon); audio.addEventListener('pause', setIcon
 function stop() { clearTimeout(stallT); audio.pause(); audio.removeAttribute('src'); queue = []; PLAYING = null; paint(); setIcon(); status(); }
 $('pPlay').addEventListener('click', () => {
   if (isPlaying()) { audio.pause(); return; }
-  if (queue.length && audio.getAttribute('src')) { audio.play(); return; }
+  if (queue.length && audio.getAttribute('src')) { audio.play().catch(() => {}); return; }
   const [s, a] = SEL || firstAyah();
   startQueue(s, a, META.chapters[s - 1].v, 1, 1);  // تلاوة متصلة حتى آخر السورة
 });
@@ -541,20 +541,28 @@ function buildPickers() {
   $('selJuz').innerHTML = META.juz.map(([n]) => `<option value="${n}">${AR(n)}</option>`).join('');
   $('selPage').innerHTML = Array.from({ length: 604 }, (_, i) => `<option value="${i + 1}">${AR(i + 1)}</option>`).join('');
   $('selSurah').onchange = () => { const s = +$('selSurah').value; SEL = null; showPage(META.chapters[s - 1].p).then(() => selectAyah(s, 1, true)); };
-  $('selJuz').onchange = () => { SEL = null; renderTool(); showPage(META.juz[$('selJuz').value - 1][3]); };
-  $('selPage').onchange = () => { SEL = null; renderTool(); showPage(+$('selPage').value); };
+  $('selJuz').onchange = () => flip(META.juz[$('selJuz').value - 1][3]);
+  $('selPage').onchange = () => flip(+$('selPage').value);
 }
-$('next').addEventListener('click', () => showPage(PAGE + 1));
-$('prev').addEventListener('click', () => showPage(PAGE - 1));
+/* تقليب الصفحة باليد أو بالأزرار: تبدأ التلاوة من أول آية في الصفحة الجديدة */
+async function flip(p) {
+  p = Math.min(604, Math.max(1, p | 0)); if (p === PAGE) return;
+  const was = isPlaying(), had = queue.length > 0;
+  if (had) { clearTimeout(stallT); audio.pause(); audio.removeAttribute('src'); queue = []; PLAYING = null; setIcon(); status(); }
+  SEL = null; await showPage(p); renderTool();
+  if (was) { const [s, a] = firstAyah(); startQueue(s, a, META.chapters[s - 1].v, 1, 1); }
+}
+$('next').addEventListener('click', () => flip(PAGE + 1));
+$('prev').addEventListener('click', () => flip(PAGE - 1));
 document.addEventListener('keydown', (e) => {
   if (e.target.closest('input,select,textarea')) return;
-  if (e.key === 'ArrowLeft') showPage(PAGE + 1);
-  if (e.key === 'ArrowRight') showPage(PAGE - 1);
+  if (e.key === 'ArrowLeft') flip(PAGE + 1);
+  if (e.key === 'ArrowRight') flip(PAGE - 1);
   if (e.key === ' ') { e.preventDefault(); $('pPlay').click(); }
 });
 let tx = null;
 $('page').addEventListener('touchstart', (e) => { tx = e.touches[0].clientX; }, { passive: true });
-$('page').addEventListener('touchend', (e) => { if (tx === null) return; const dx = e.changedTouches[0].clientX - tx; tx = null; if (Math.abs(dx) > 60) showPage(PAGE + (dx > 0 ? 1 : -1)); });
+$('page').addEventListener('touchend', (e) => { if (tx === null) return; const dx = e.changedTouches[0].clientX - tx; tx = null; if (Math.abs(dx) > 60) flip(PAGE + (dx > 0 ? 1 : -1)); });
 let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => PAGEDATA && drawPage(), 150); });
 
 /* ================= البداية ================= */
