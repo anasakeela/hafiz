@@ -164,8 +164,11 @@ function paint() {
   syncAyahPick();
 }
 $('lines').addEventListener('click', (e) => {
-  const w = e.target.closest('.w[data-s]');
-  if (w) selectAyah(+w.dataset.s, +w.dataset.a);
+  const w = e.target.closest('.w[data-s]'); if (!w) return;
+  const s = +w.dataset.s, a = +w.dataset.a;
+  selectAyah(s, a, true);
+  // الجوال: الضغط على الآية يبدأ التلاوة منها (والأدوات من زر ☰ في الأسفل)
+  if (isMobile() && !(TS && TS.live) && TOOL !== 'tasmee') startQueue(s, a, META.chapters[s - 1].v, 1, 1);
 });
 function selectAyah(s, a, noScroll) {
   SEL = [s, a]; SEL_AUTO = false;
