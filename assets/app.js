@@ -198,7 +198,18 @@ const TOOLS = [
 const PRINTED = [
   { match: /التبيان في إعراب القرآن/, url: 'https://archive.org/details/tfiqtfiq', label: 'النسخة المطبوعة المصوّرة: تحقيق علي محمد البجاوي، ط. عيسى البابي الحلبي' }
 ];
+function buildQuick() {
+  document.querySelectorAll('.qbtn[data-k]').forEach((b) => { b.onclick = () => {
+    TOOL = b.dataset.k; store.set('tool', TOOL); renderTool();
+    document.querySelector('.toolpane').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }; });
+  $('moreBtn').onclick = () => {
+    const on = document.body.classList.toggle('adv'); $('moreBtn').setAttribute('aria-expanded', on);
+    if (on) $('toolgrid').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  };
+}
 function buildTools() {
+  buildQuick();
   $('toolgrid').innerHTML = TOOLS.map((t) => `<button class="tool" role="tab" type="button" data-k="${t.key}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[t.key]}</svg><span>${t.label}</span></button>`).join('');
   $('toolgrid').addEventListener('click', (e) => {
     const b = e.target.closest('.tool'); if (!b) return;
@@ -206,7 +217,7 @@ function buildTools() {
   });
 }
 function renderTool() {
-  [...$('toolgrid').children].forEach((b) => b.setAttribute('aria-selected', b.dataset.k === TOOL));
+  [...$('toolgrid').children, ...document.querySelectorAll('.qbtn[data-k]')].forEach((b) => b.setAttribute('aria-selected', b.dataset.k === TOOL));
   const t = TOOLS.find((x) => x.key === TOOL) || TOOLS[0];
   $('paneTitle').textContent = t.label;
   $('paneAyah').textContent = SEL ? `${sName(SEL[0])} · الآية ${AR(SEL[1])}` : '';
