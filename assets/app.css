@@ -205,3 +205,14 @@ body.night .soon{background:#2A2014;color:#CDBB9F}
   .page-top{height:24px;line-height:20px;box-sizing:border-box;font-size:12.5px}
   .page-num{height:18px;line-height:18px;margin-top:2px;font-size:12.5px}
 }
+
+/* التنزيل دون إنترنت */
+.sub{margin:4px 0 6px;font-size:15.5px;color:var(--brown2)}
+.hint{margin:0 0 10px;color:var(--muted);font-size:13.5px}
+.opt{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;margin-bottom:6px;background:var(--paper);cursor:pointer;font-size:14px}
+.opt span{flex:1}.opt b{font-weight:600;color:var(--brown);white-space:nowrap;font-size:13px}
+.prog{margin:8px 0;font-size:13px;color:var(--muted)}.prog[hidden]{display:none}
+.prog .bar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin-bottom:6px}.prog .bar i{display:block;height:100%;width:0;background:var(--honey);transition:width .2s}
+.btn:disabled{opacity:.5;cursor:default}
+.pickers select#selAyah{max-width:90px}
+@media (max-width: 960px){ .tools .pickers{flex-wrap:wrap} .tools .pickers label{flex:1 1 40%} }
