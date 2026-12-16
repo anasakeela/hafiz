@@ -80,8 +80,14 @@ function linesSpace() {
   return pg.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) - document.querySelector('.page-top').offsetHeight - $('pgNum').offsetHeight - 14;
 }
 function landscape() { return window.innerWidth > window.innerHeight; }
-function fitScreen() { document.documentElement.style.setProperty('--app-h', window.innerHeight + 'px'); }
+// ارتفاع الشاشة المرئي فعلاً (في سفاري الآيفون قد تغطي أشرطته جزءاً من innerHeight)
+function fitScreen() {
+  const vv = window.visualViewport, h = Math.min(window.innerHeight, vv ? vv.height : 1e9, document.documentElement.clientHeight || 1e9);
+  document.documentElement.style.setProperty('--app-h', Math.round(h) + 'px');
+}
 fitScreen();
+if (window.visualViewport) visualViewport.addEventListener('resize', () => { fitScreen(); clearTimeout(window.__vv); window.__vv = setTimeout(() => PAGEDATA && drawPage(), 150); });
+window.addEventListener('load', () => [300, 1000].forEach((t) => setTimeout(() => { fitScreen(); PAGEDATA && drawPage(); }, t)));
 async function showPage(p) {
   p = Math.min(604, Math.max(1, p | 0));
   PAGE = p; store.set('last', p);
