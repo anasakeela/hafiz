@@ -217,12 +217,6 @@ body.night .soon{background:#2A2014;color:#CDBB9F}
 .pickers select#selAyah{max-width:90px}
 @media (max-width: 960px){ .tools .pickers{flex-wrap:wrap} .tools .pickers label{flex:1 1 40%} }
 
-/* سمّع لي */
-.ts .ok-words{color:#2E6B2A;font-size:21px;line-height:2}
-body.night .ts .ok-words{color:#9FD18F}
-.tsmsg{margin-top:10px;padding:8px 12px;border-radius:10px;background:var(--honey-soft);white-space:normal}
-.tsmsg.good{background:#E3EFD9;color:#2E4A1C}.tsmsg.bad{background:#F6E0D8;color:#6B2A14}
-.tsmsg .q{font-size:1.35em}
 .btn[hidden],.acts[hidden]{display:none}
 /* أيقونات الأدوات أصغر وأخف */
 .toolgrid{gap:6px;padding:8px}
@@ -241,16 +235,11 @@ body.night .ts .ok-words{color:#9FD18F}
   .page{height:auto}
 }
 
-.range{display:grid;grid-template-columns:auto 1.4fr 1fr;gap:6px;align-items:center;margin-bottom:6px}
-.range b{color:var(--brown2);font-size:14px;min-width:24px}
-.chk{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--muted);margin:6px 0}
-.chk input{margin-top:5px}
-.ln .w.hid{color:transparent;background:rgba(200,145,58,.10);border-radius:4px}
-body.night .ln .w.hid{background:rgba(232,200,142,.08)}
-.ln .w.bad{color:#B3261E;background:rgba(179,38,30,.12)}
-body.night .ln .w.bad{color:#FF8A80}
-.tsbar{position:fixed;left:8px;right:8px;bottom:calc(64px + env(safe-area-inset-bottom));z-index:20;background:var(--card);border:1px solid var(--line2);border-radius:14px;box-shadow:0 6px 20px rgba(58,36,16,.18);padding:8px 10px;font-size:14px;color:var(--ink)}
-.tsbar[hidden]{display:none}.tsbar .m{margin-bottom:6px}.tsbar .m .q{font-size:1.3em}
-.tsbar .b{display:flex;gap:6px;flex-wrap:wrap}.tsbar .btn{min-height:36px;padding:0 12px;font-size:13.5px}
-@media (min-width: 961px){ .tsbar{display:none} }
 @media (max-width: 960px) and (orientation: portrait){ .page .lines{display:flex;flex-direction:column;justify-content:center} }
+
+/* الجوال بالطول: الشاشة ثابتة تماماً، لا تمرير ولا ارتداد (سفاري الآيفون) */
+@media (max-width: 960px) and (orientation: portrait){
+  html{overflow:hidden;height:100%}
+  body{position:fixed;inset:0;width:100%;height:var(--app-h,100dvh);overflow:hidden;overscroll-behavior:none}
+  .mushaf,.page,.lines{touch-action:none}
+}
