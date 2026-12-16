@@ -222,7 +222,10 @@ function renderTool() {
   $('paneTitle').textContent = t.label;
   $('paneAyah').textContent = SEL ? `${sName(SEL[0])} · الآية ${AR(SEL[1])}` : '';
   const body = $('paneBody');
-  if ((t.svc || t.ayah) && !SEL) { body.innerHTML = '<p class="empty">اضغط على أي آية في المصحف لتظهر هنا.</p>'; return; }
+  if ((t.svc || t.ayah) && !SEL) {
+    if (!PAGEDATA) { body.innerHTML = '<p class="empty">جارٍ التحميل…</p>'; return; }
+    SEL = firstAyah(); $('paneAyah').textContent = `${sName(SEL[0])} · الآية ${AR(SEL[1])}`; paint();  // أول آية في الصفحة
+  }
   if (t.books) return renderBooks(t);
   if (t.svc) return renderService(t);
   ({ waqf: renderWaqf, repeat: renderRepeat, search: renderSearch, test: renderTest, library: renderLibrary, share: renderShare })[t.key]();
@@ -467,9 +470,9 @@ function sourcesFor(s, a) {
 let SRCS = [], si = 0, stallT = 0;
 function trySrc() {
   clearTimeout(stallT);
-  if (si >= SRCS.length) { $('aStatus').textContent = 'تعذّر تشغيل التلاوة. تأكد من اتصال الإنترنت ثم اضغط التشغيل مجدداً.'; return; }
+  if (si >= SRCS.length) { WANT = false; setIcon(); $('aStatus').textContent = 'تعذّر تشغيل التلاوة. تأكد من اتصال الإنترنت ثم اضغط التشغيل مجدداً.'; return; }
   $('aStatus').textContent = 'جارٍ تحميل التلاوة…';
-  audio.src = SRCS[si]; audio.play().catch((e) => { if (e && e.name === 'NotAllowedError') $('aStatus').textContent = 'اضغط زر التشغيل لبدء التلاوة.'; });
+  audio.src = SRCS[si]; audio.play().catch((e) => { if (e && e.name === 'NotAllowedError') { WANT = false; setIcon(); } if (e && e.name === 'NotAllowedError') $('aStatus').textContent = 'اضغط زر التشغيل لبدء التلاوة.'; });
   stallT = setTimeout(() => { if (audio.readyState < 2) { si++; trySrc(); } }, 6000);
 }
 /* تحميل الآية التالية مسبقاً حتى يكون الانتقال إليها فورياً */
@@ -485,11 +488,19 @@ audio.addEventListener('playing', () => {
   preloadNext();
 });
 function playCurrent() {
+  WANT = true; setIcon();
   const [s, a] = queue[qi];
   PLAYING = [s, a];
   SRCS = sourcesFor(s, a); si = 0; trySrc();
+  // الآية التي وصلتها التلاوة تصبح الآية المختارة، وتظهر تفاصيلها تحت
+  const follow = () => {
+    if (!PLAYING || PLAYING[0] !== s || PLAYING[1] !== a) return;
+    SEL = [s, a]; $('selSurah').value = s; history.replaceState(null, '', `#${s}:${a}`); paint();
+    const t = TOOLS.find((x) => x.key === TOOL);
+    if (t && (t.svc || t.ayah)) renderTool(); else $('paneAyah').textContent = '';
+  };
   const p = pageOf(s, a);
-  if (p !== PAGE) showPage(p); else paint();
+  if (p !== PAGE) showPage(p).then(follow); else follow();
 }
 function status() {
   if (!PLAYING) { $('aStatus').textContent = ''; return; }
@@ -510,12 +521,13 @@ audio.addEventListener('ended', () => {
   }
   playCurrent();
 });
-function setIcon() { const p = isPlaying(); $('icoPlay').hidden = p; $('icoPause').hidden = !p; $('pPlay').setAttribute('aria-label', p ? 'إيقاف مؤقت' : 'تشغيل'); }
-audio.addEventListener('play', setIcon); audio.addEventListener('pause', setIcon);
-function stop() { clearTimeout(stallT); audio.pause(); audio.removeAttribute('src'); queue = []; PLAYING = null; paint(); setIcon(); status(); }
+let WANT = false;  // هل يريد الطالب أن تعمل التلاوة الآن
+function setIcon() { const p = WANT || isPlaying(); $('icoPlay').hidden = p; $('icoPause').hidden = !p; $('pPlay').setAttribute('aria-label', p ? 'إيقاف مؤقت' : 'تشغيل'); }
+['play', 'playing', 'pause', 'ended', 'emptied'].forEach((ev) => audio.addEventListener(ev, setIcon));
+function stop() { WANT = false; clearTimeout(stallT); audio.pause(); audio.removeAttribute('src'); queue = []; PLAYING = null; paint(); setIcon(); status(); }
 $('pPlay').addEventListener('click', () => {
-  if (isPlaying()) { audio.pause(); return; }
-  if (queue.length && audio.getAttribute('src')) { audio.play().catch(() => {}); return; }
+  if (WANT || isPlaying()) { WANT = false; audio.pause(); setIcon(); return; }
+  if (queue.length && audio.getAttribute('src')) { WANT = true; setIcon(); audio.play().catch(() => {}); return; }
   const [s, a] = SEL || firstAyah();
   startQueue(s, a, META.chapters[s - 1].v, 1, 1);  // تلاوة متصلة حتى آخر السورة
 });
@@ -548,7 +560,7 @@ function buildPickers() {
 async function flip(p) {
   p = Math.min(604, Math.max(1, p | 0)); if (p === PAGE) return;
   const was = isPlaying(), had = queue.length > 0;
-  if (had) { clearTimeout(stallT); audio.pause(); audio.removeAttribute('src'); queue = []; PLAYING = null; setIcon(); status(); }
+  if (had) { WANT = false; clearTimeout(stallT); audio.pause(); audio.removeAttribute('src'); queue = []; PLAYING = null; setIcon(); status(); }
   SEL = null; await showPage(p); renderTool();
   if (was) { const [s, a] = firstAyah(); startQueue(s, a, META.chapters[s - 1].v, 1, 1); }
 }

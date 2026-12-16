@@ -120,3 +120,6 @@ svg[hidden]{display:none}
 .box .grp{margin:0 0 6px;color:var(--muted);font-size:13px;white-space:normal}
 .appfoot{flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px}
 .appfoot span{white-space:nowrap;font-size:min(13px,2.9vw)}
+/* الجوال: لا تحرّك جانبي للموقع؛ السحب يميناً ويساراً يقلب الصفحة فقط */
+html,body{overflow-x:hidden;max-width:100%;overscroll-behavior-x:none}
+@media (max-width: 960px){ .page,.lines{touch-action:pan-y} }
