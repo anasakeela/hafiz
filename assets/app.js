@@ -190,6 +190,7 @@ const ICON = {
   library: '<path d="M5 4h4v16H5zM10 4h4v16h-4z"/><path d="M15.5 5l3.5-1 2.5 15-3.5 1z"/>',
   theme: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  tasmee: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
   offline: '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 19h16"/>',
   install: '<rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M12 7v7M9 11l3 3 3-3"/>',
   feedback: '<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
@@ -200,6 +201,7 @@ const TOOLS = [
   { key: 'tafsir', label: 'التفسير', svc: true, books: true, field: 'كتاب التفسير', prefer: /الجلالين|الميسر|المختصر|ابن كثير/ },
   { key: 'meanings', label: 'معاني الكلمات', svc: true, field: 'كتاب الغريب', prefer: /غريب|السراج|المفردات/ },
   { key: 'repeat', label: 'التكرار' },
+  { key: 'tasmee', label: 'سمّع لي', ayah: true },
   { key: 'test', label: 'اختبار الحفظ' },
   { key: 'similar', label: 'المتشابهات', svc: true, field: 'المصدر', prefer: /./ },
   { key: 'search', label: 'البحث' },
@@ -245,6 +247,7 @@ function setTheme(night) {
   document.querySelector('meta[name=theme-color]').content = night ? '#1B140D' : '#C8913A';
 }
 function renderTool() {
+  if (TS && TS.live && TOOL !== 'tasmee') endTasmee('');
   document.querySelectorAll('.tool[data-k]').forEach((b) => b.setAttribute('aria-selected', b.dataset.k === TOOL));
   const t = TOOLS.find((x) => x.key === TOOL) || TOOLS[0];
   $('paneTitle').textContent = t.label;
@@ -256,7 +259,7 @@ function renderTool() {
   }
   if (t.books) return renderBooks(t);
   if (t.svc) return renderService(t);
-  ({ waqf: renderWaqf, repeat: renderRepeat, search: renderSearch, test: renderTest, library: renderLibrary, share: renderShare, install: renderInstall, feedback: renderFeedback, offline: renderOffline })[t.key]();
+  ({ waqf: renderWaqf, repeat: renderRepeat, search: renderSearch, test: renderTest, library: renderLibrary, share: renderShare, install: renderInstall, feedback: renderFeedback, offline: renderOffline, tasmee: renderTasmee })[t.key]();
 }
 
 /* ---- خدمات الآية: من بيانات الموقع أولاً ---- */
@@ -335,6 +338,99 @@ async function renderBooks(t) {
     $('svcText').scrollTop = 0;
   }
   draw();
+}
+
+/* ---- سمّع لي: يقرأ الطالب من حفظه، ويتوقف الموقع عند الخطأ ---- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+// توحيد الرسم العثماني والإملائي للمقارنة: تحذف الحركات والألفات والهمزات
+const tnorm = (w) => w.replace(/[ؐ-ًؚ-ٰٟۖ-ۭـ]/g, '').replace(/([لكي])وة\b/g, '$1اة').replace(/([لكي])واه\b/g, '$1اه')
+  .replace(/[أإآٱا]/g, '').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي').replace(/ء/g, '').replace(/[^ء-ي]/g, '');
+function lev(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j2 = 1; j2 <= b.length; j2++) d[0][j2] = j2;
+  for (let i = 1; i <= a.length; i++) for (let j2 = 1; j2 <= b.length; j2++) d[i][j2] = Math.min(d[i - 1][j2] + 1, d[i][j2 - 1] + 1, d[i - 1][j2 - 1] + (a[i - 1] === b[j2 - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+const same = (h, e) => h === e || (e.length >= 3 && lev(h, e) <= (e.length >= 7 ? 2 : 1));
+let TS = null;  // حالة التسميع
+async function renderTasmee() {
+  const body = $('paneBody');
+  if (!SR) { body.innerHTML = '<p class="empty">متصفحك لا يدعم التعرف على الصوت. استعمل كروم على الأندرويد أو الحاسوب، أو سفاري على الآيفون.</p>'; return; }
+  const [s, a] = SEL;
+  body.innerHTML = `<p class="hint">ابدأ من <b>${esc(sName(s))}، الآية ${AR(a)}</b> (اضغط أي آية في المصحف لتغيير البداية). اقرأ من حفظك بصوت واضح، ويتوقف الموقع إن أخطأت أو أسقطت كلمة.</p>
+    <div class="acts"><button class="btn primary" id="tsGo" type="button">ابدأ التسميع</button><button class="btn" id="tsStop" type="button" hidden>إيقاف</button></div>
+    <div class="box ts" id="tsOut" hidden></div><div class="acts" id="tsActs" hidden></div>
+    <p class="src">يكشف التسميع الكلمة الخطأ والساقطة، ولا يحكم على الحركات وأحكام التجويد. يحتاج إلى الإنترنت وإذن الميكروفون.</p>`;
+  $('tsGo').onclick = () => startTasmee(SEL[0], SEL[1]);
+  $('tsStop').onclick = () => endTasmee('أوقفت التسميع.');
+}
+async function startTasmee(s, a, keepPtr) {
+  if (queue.length) stop();
+  const ayat = await surahText(s);
+  if (!keepPtr) {
+    const exp = [];  // [كلمة موحّدة، الكلمة بالرسم، رقم الآية]
+    for (let k = a; k <= ayat.length; k++) for (const w of ayat[k - 1].split(/\s+/)) { const n = tnorm(w); if (n) exp.push([n, w, k]); }
+    TS = { s, exp, ptr: 0, done: [], rec: null, live: true };
+  }
+  TS.live = true;
+  const rec = new SR(); TS.rec = rec;
+  rec.lang = 'ar-SA'; rec.continuous = true; rec.interimResults = false; rec.maxAlternatives = 3;
+  rec.onresult = (ev) => {
+    for (let i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i].isFinal) {
+      // نجرّب البدائل ونأخذ أفضلها مطابقة
+      let best = null;
+      for (const alt of ev.results[i]) { const r = check(alt.transcript); if (!best || r.ok > best.ok || (r.ok === best.ok && !r.err && best.err)) best = r; }
+      apply(best); if (!TS.live) return;
+    }
+  };
+  rec.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') endTasmee('لم يُسمح باستعمال الميكروفون. اسمح به من إعدادات المتصفح ثم أعد المحاولة.'); else if (e.error === 'network') endTasmee('التسميع يحتاج إلى الإنترنت.'); };
+  rec.onend = () => { if (TS && TS.live) { try { rec.start(); } catch (e) {} } };  // يستمر حتى يوقفه الطالب
+  try { rec.start(); } catch (e) {}
+  $('tsGo').hidden = true; $('tsStop').hidden = false; $('tsOut').hidden = false; $('tsActs').hidden = true;
+  drawTs('… استمع إليك الآن، ابدأ القراءة');
+}
+function check(text) {  // يحاكي المطابقة دون تغيير الحالة
+  let heard = text.split(/\s+/).map(tnorm).filter(Boolean); let p = TS.ptr, ok = 0;
+  // الاستعاذة والبسملة في أول التسميع لا تُحسب (إلا بسملة الفاتحة فهي آية)
+  for (const pre of ['اعوذ بله من لشيطن لرجيم', 'بسم لله لرحمن لرحيم'].map((x) => x.split(' ').map(tnorm)))
+    if (TS.done.length === 0 && TS.exp[p] && TS.exp[p][0] !== pre[0] && pre.every((w, k) => heard[k] && same(heard[k], w))) heard = heard.slice(pre.length);
+  for (let i = 0; i < heard.length; i++) {
+    const e = TS.exp[p]; if (!e) break;
+    const h = heard[i];
+    if (same(h, e[0])) { p++; ok++; continue; }
+    if (TS.exp[p + 1] && same(h, e[0] + TS.exp[p + 1][0])) { p += 2; ok += 2; continue; }  // «يأيها» = «يا أيها»
+    if (heard[i + 1] && same(h + heard[i + 1], e[0])) { p++; ok++; i++; continue; }
+    const k = [1, 2, 3].find((d) => TS.exp[p + d] && same(h, TS.exp[p + d][0]));
+    return { ok, p, err: k ? { kind: 'skip', from: p, to: p + k - 1 } : { kind: 'wrong', at: p, said: text.split(/\s+/)[i] || '' } };
+  }
+  return { ok, p, err: null };
+}
+function apply(r) {
+  for (let q = TS.ptr; q < r.p; q++) TS.done.push(TS.exp[q]);
+  TS.ptr = r.p;
+  const cur = TS.exp[TS.ptr] || TS.exp[TS.exp.length - 1];
+  if (cur && (!SEL || SEL[1] !== cur[2] || SEL[0] !== TS.s)) { const s = TS.s, a = cur[2]; const pg = pageOf(s, a); (pg !== PAGE ? showPage(pg) : Promise.resolve()).then(() => { SEL = [s, a]; SEL_AUTO = false; paint(); $('paneAyah').textContent = `${sName(s)} · الآية ${AR(a)}`; }); }
+  if (TS.ptr >= TS.exp.length) { endTasmee('أحسنت! أتممت السورة دون خطأ.', true); return; }
+  if (!r.err) { drawTs(); return; }
+  const e = r.err, want = e.kind === 'skip' ? TS.exp.slice(e.from, e.to + 1).map((x) => x[1]).join(' ') : TS.exp[e.at][1];
+  endTasmee(e.kind === 'skip' ? `أسقطت: <span class="q">${esc(want)}</span>` : `الصواب: <span class="q">${esc(want)}</span>${e.said ? ` — سمعتُ: «${esc(e.said)}»` : ''}`, false, true);
+}
+function drawTs(note) {
+  const tail = TS.done.slice(-40).map((x) => esc(x[1])).join(' ');
+  $('tsOut').innerHTML = `<div class="q ok-words">${tail || ''}</div>${note ? `<div class="src">${note}</div>` : ''}`;
+}
+function endTasmee(msg, good, isErr) {
+  if (!TS) return;
+  TS.live = false; try { TS.rec && TS.rec.stop(); } catch (e) {}
+  if (!$('tsOut')) return;
+  drawTs(); $('tsOut').insertAdjacentHTML('beforeend', `<div class="tsmsg ${good ? 'good' : isErr ? 'bad' : ''}">${msg}</div>`);
+  $('tsGo').hidden = false; $('tsGo').textContent = 'ابدأ من جديد'; $('tsStop').hidden = true;
+  if (isErr) {
+    $('tsActs').hidden = false;
+    $('tsActs').innerHTML = '<button class="btn primary" id="tsOn" type="button">أكمل من الكلمة الصحيحة</button><button class="btn" id="tsHear" type="button">اسمع الآية</button>';
+    $('tsOn').onclick = () => { TS.done.push(TS.exp[TS.ptr]); TS.ptr++; startTasmee(TS.s, 0, true); };
+    $('tsHear').onclick = () => { const a = (TS.exp[TS.ptr] || [])[2]; if (a) startQueue(TS.s, a, a, 1, 1); };
+  }
 }
 
 /* ---- التنزيل للعمل دون إنترنت ---- */

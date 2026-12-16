@@ -216,3 +216,11 @@ body.night .soon{background:#2A2014;color:#CDBB9F}
 .btn:disabled{opacity:.5;cursor:default}
 .pickers select#selAyah{max-width:90px}
 @media (max-width: 960px){ .tools .pickers{flex-wrap:wrap} .tools .pickers label{flex:1 1 40%} }
+
+/* سمّع لي */
+.ts .ok-words{color:#2E6B2A;font-size:21px;line-height:2}
+body.night .ts .ok-words{color:#9FD18F}
+.tsmsg{margin-top:10px;padding:8px 12px;border-radius:10px;background:var(--honey-soft);white-space:normal}
+.tsmsg.good{background:#E3EFD9;color:#2E4A1C}.tsmsg.bad{background:#F6E0D8;color:#6B2A14}
+.tsmsg .q{font-size:1.35em}
+.btn[hidden],.acts[hidden]{display:none}
