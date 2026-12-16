@@ -219,9 +219,11 @@ async function renderService(t) {
     const bits = [esc(cur)];
     if (e0.au) bits.push(esc(e0.au));
     if (e0.m) bits.push('تحقيق: ' + esc(e0.m));
+    if (e0.ed) bits.push(esc(e0.ed));
     if (e0.p || e0.pg) bits.push(`${e0.p ? 'ج ' + AR(e0.p) : ''}${e0.p && e0.pg ? '، ' : ''}${e0.pg ? 'ص ' + AR(e0.pg) : ''}`);
     const pr = PRINTED.find((x) => x.match.test(cur));
-    $('svcText').innerHTML = list.map((e) => esc(e.t)).join('\n\n');
+    $('svcText').innerHTML = list.map((e) => esc(e.t) + (e.r && e.r.length ? '<div class="refs">' + e.r.map(([rs, ra]) => `<button type="button" class="ref" data-s="${rs}" data-a="${ra}">${esc(sName(rs))} ${AR(ra)}</button>`).join('') + '</div>' : '')).join('<hr class="sep">');
+    $('svcText').querySelectorAll('.ref').forEach((b) => { b.onclick = async () => { const rs = +b.dataset.s, ra = +b.dataset.a; await showPage(pageOf(rs, ra)); selectAyah(rs, ra, true); }; });
     $('svcSrc').innerHTML = 'المصدر: ' + bits.filter(Boolean).join(' — ') + (pr ? `<br>للمراجعة: <a href="${pr.url}" target="_blank" rel="noopener">${pr.label}</a>` : '');
   };
   body.innerHTML = (names.length > 1 ? `<label class="field">${t.field}<select id="svcBook">${names.map((n) => `<option>${esc(n)}</option>`).join('')}</select></label>` : '') +

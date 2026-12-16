@@ -87,3 +87,7 @@ svg[hidden]{display:none}
 }
 @font-face{font-family:'KFGQPC Hafs';src:url(../fonts/uthmanic_hafs_v22.woff2) format('woff2');font-display:swap}
 @font-face{font-family:'QCF Header';src:url(../fonts/QCF4_QBSML.woff2) format('woff2');font-display:block}
+.refs{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.ref{min-height:34px;padding:0 10px;border-radius:99px;border:1px solid var(--line2);background:#fff;color:var(--brown);cursor:pointer;font-size:13px}
+.ref:hover{background:var(--honey-soft)}
+.sep{border:0;border-top:1px dashed var(--line2);margin:12px 0}
