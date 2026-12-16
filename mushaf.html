@@ -25,6 +25,7 @@
       <button class="btn" id="btnIndex" type="button">الفهرس</button>
       <button class="btn" id="btnSearch" type="button">بحث</button>
       <button class="btn" id="btnMark" type="button" aria-pressed="false">علامة</button>
+      <a class="btn" href="tests.html">اختبر حفظك</a>
     </div>
   </div>
 </header>
@@ -57,18 +58,8 @@
         <button class="btn" id="aShare" type="button">شارك</button>
       </div>
     </div>
-    <div class="tabs" role="tablist">
-      <button role="tab" data-tab="tafsir" aria-selected="true" type="button">التفسير</button>
-      <button role="tab" data-tab="waqf" aria-selected="false" type="button">الوقف والابتداء</button>
-    </div>
-    <div class="panel-body">
-      <section data-pane="tafsir">
-        <label class="field">التفسير
-          <select id="tBook"><option>جارٍ التحميل…</option></select>
-        </label>
-        <div class="box" id="tText">…</div>
-        <div class="src" id="tSrc"></div>
-      </section>
+    <div class="tabs" role="tablist" id="tabs"></div>
+    <div class="panel-body" id="panes">
       <section data-pane="waqf" hidden>
         <div class="box" id="wText"></div>
         <div class="src">المصدر: دلالات علامات الوقف في مصحف المدينة النبوية (مجمع الملك فهد)</div>

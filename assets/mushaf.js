@@ -158,51 +158,133 @@ async function selectAyah(s, a) {
     for (const ch of w) if (WAQF[ch]) items.push(`<p class="waqf-item"><span class="q">${esc(w)}</span> — علامة (${WAQF[ch][0]}): ${WAQF[ch][1]}.</p>`);
   });
   $('wText').innerHTML = items.length ? items.join('') : 'لا توجد علامة وقف داخل هذه الآية.';
-  loadTafsir(s, a);
+  [...$('tabs').children].forEach((b) => { b.hidden = false; });
+  showTab();
+  ayahOptions(s, a).then((o) => {
+    if (!o || !SEL || SEL[0] !== s || SEL[1] !== a) return;
+    [...$('tabs').children].forEach((b) => { const sv = SERVICES.find((x) => x.key === b.dataset.tab); b.hidden = !(sv.local || sv.key === 'tafsir' || o.includes(sv.key)); });
+    if ($('tabs').querySelector(`[data-tab="${TAB}"]`).hidden) showTab();
+  });
   $('report').href = `mailto:?subject=${encodeURIComponent('ملاحظة على موسوعة طالب القرآن — ' + surahName(s) + ' ' + a)}`;
 }
 
 function esc(t) { return String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function plain(t) { const d = document.createElement('div'); d.innerHTML = t; return d.textContent; }
 
-const booksCache = {};
-async function loadTafsir(s, a) {
-  const sel = $('tBook');
-  $('tText').textContent = 'جارٍ تحميل التفسير…'; $('tSrc').textContent = '';
+/* خدمات الآية من «الموسوعة القرآنية» */
+const SERVICES = [
+  { key: 'tafsir', label: 'التفسير', field: 'التفسير', prefer: /الجلالين|الميسر|ابن كثير/ },
+  { key: 'meanings', label: 'معاني الكلمات', field: 'كتاب الغريب', cat: /غريب|معاني القرآن|مفردات/, prefer: /غريب|السراج|المفردات/ },
+  { key: 'e3rab', label: 'الإعراب', field: 'كتاب الإعراب', cat: /إعراب|اعراب/, prefer: /التبيان|الدر المصون|مشكل/ },
+  { key: 'asbab', label: 'أسباب النزول', field: 'كتاب أسباب النزول', cat: /أسباب النزول|اسباب النزول/, prefer: /الواحدي|أسباب النزول/ },
+  { key: 'similar', label: 'المتشابهات', embed: true },
+  { key: 'topics', label: 'الموضوعات', embed: true },
+  { key: 'waqf', label: 'الوقف والابتداء', local: true }
+];
+let TAB = store.get('tab', 'tafsir');
+/* نسخ مطبوعة مصوّرة للمراجعة والمقارنة (روابط فقط) */
+const PRINTED = [
+  { match: /التبيان في إعراب القرآن/, url: 'https://archive.org/details/tfiqtfiq', label: 'النسخة المطبوعة المصوّرة: تحقيق علي محمد البجاوي، ط. عيسى البابي الحلبي' }
+];
+const cacheGet = (k) => { try { const v = JSON.parse(localStorage.getItem('mawsua.c.' + k)); if (v && Date.now() - v.t < 7 * 864e5) return v.d; } catch (e) {} return null; };
+const cachePut = (k, d) => { try { localStorage.setItem('mawsua.c.' + k, JSON.stringify({ t: Date.now(), d })); } catch (e) {} };
+const arr = (x) => Array.isArray(x) ? x : (x && (x.data || x.books || x.items || x.categories)) || [];
+
+function buildPanes() {
+  const tabs = $('tabs'), panes = $('panes');
+  SERVICES.forEach((sv) => {
+    const t = document.createElement('button');
+    t.type = 'button'; t.setAttribute('role', 'tab'); t.dataset.tab = sv.key; t.textContent = sv.label;
+    t.addEventListener('click', () => { TAB = sv.key; store.set('tab', TAB); showTab(); });
+    tabs.appendChild(t);
+    if (sv.local) return;
+    const sec = document.createElement('section');
+    sec.dataset.pane = sv.key; sec.hidden = true;
+    sec.innerHTML = sv.embed
+      ? `<div class="embed" id="e_${sv.key}"></div><div class="src">المصدر: <a href="https://quranpedia.net" target="_blank" rel="noopener">الموسوعة القرآنية</a></div>`
+      : `<label class="field">${sv.field}<select id="b_${sv.key}"><option>جارٍ التحميل…</option></select></label><div class="box" id="t_${sv.key}">…</div><div class="src" id="s_${sv.key}"></div>`;
+    panes.insertBefore(sec, panes.lastElementChild);
+    if (!sv.embed) $('b_' + sv.key).addEventListener('change', (e) => {
+      store.set('book_' + sv.key, +e.target.value);
+      if (SEL) showBook(sv, SEL[0], SEL[1], +e.target.value);
+    });
+  });
+}
+function showTab() {
+  let btns = [...$('tabs').children].filter((b) => !b.hidden);
+  if (!btns.some((b) => b.dataset.tab === TAB)) TAB = btns[0] ? btns[0].dataset.tab : 'tafsir';
+  [...$('tabs').children].forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === TAB));
+  document.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== TAB; });
+  if (SEL) loadService(TAB, SEL[0], SEL[1]);
+}
+
+async function ayahOptions(s, a) {
+  try { const r = await getJSON(`${QP}/ayah/${s}/${a}/options`); const o = r.options || (r.data && r.data.options); return Array.isArray(o) ? o : null; }
+  catch (e) { return null; }
+}
+
+let CATS = null;
+async function booksFor(sv, s) {
+  if (sv.key === 'tafsir') { const k = 'taf' + s; let l = cacheGet(k); if (!l) { l = arr(await getJSON(`${QP}/surah/tafsirs/${s}`)); cachePut(k, l); } return l; }
+  let l = cacheGet('books_' + sv.key); if (l) return l;
+  if (!CATS) { CATS = cacheGet('cats'); if (!CATS) { CATS = arr(await getJSON(`${QP}/categories/books`)); cachePut('cats', CATS); } }
+  const found = [];
+  const walk = (list) => list.forEach((c) => { if (c && c.name && sv.cat.test(c.name)) found.push(c); const kids = c && (c.children || c.sub_categories || c.subcategories || c.categories); if (Array.isArray(kids)) walk(kids); });
+  walk(CATS);
+  const seen = new Set(); l = [];
+  for (const c of found.slice(0, 4)) {
+    for (const b of arr(await getJSON(`${QP}/category/${c.id}/books`))) if (b && b.id && !seen.has(b.id)) { seen.add(b.id); l.push({ id: b.id, name: b.name }); }
+  }
+  cachePut('books_' + sv.key, l);
+  return l;
+}
+
+async function loadService(key, s, a) {
+  const sv = SERVICES.find((x) => x.key === key);
+  if (!sv || sv.local) return;
+  if (sv.embed) { embed(sv.key, s, a); return; }
+  const sel = $('b_' + key);
+  $('t_' + key).textContent = 'جارٍ التحميل…'; $('s_' + key).textContent = '';
   try {
-    const books = await (booksCache[s] || (booksCache[s] = getJSON(`${QP}/surah/tafsirs/${s}`)));
+    const list = await booksFor(sv, s);
     if (!SEL || SEL[0] !== s || SEL[1] !== a) return;
-    const list = Array.isArray(books) ? books : (books.data || []);
-    const saved = store.get('book', null);
-    const pick = list.find((b) => b.id === saved) || list.find((b) => /الجلالين/.test(b.name)) || list.find((b) => /الميسر/.test(b.name)) || list[0];
+    if (!list.length) throw new Error('no books');
+    const saved = store.get('book_' + key, null);
+    const pick = list.find((b) => b.id === saved) || list.find((b) => sv.prefer.test(b.name)) || list[0];
+    sel.closest('label').hidden = false;
     sel.innerHTML = list.map((b) => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
-    if (!pick) throw new Error('no books');
     sel.value = pick.id;
-    await showTafsir(s, a, pick.id);
+    await showBook(sv, s, a, pick.id);
   } catch (e) {
-    $('tText').innerHTML = 'تعذّر تحميل التفسير الآن. تحقق من الاتصال، أو اقرأ التفسير على <a href="https://quranpedia.net" target="_blank" rel="noopener">الموسوعة القرآنية</a>.';
+    if (key !== 'tafsir') { embed(key, s, a, true); return; }
+    $('t_' + key).innerHTML = 'تعذّر تحميل التفسير الآن. تحقق من الاتصال، أو اقرأه على <a href="https://quranpedia.net" target="_blank" rel="noopener">الموسوعة القرآنية</a>.';
   }
 }
-async function showTafsir(s, a, id) {
-  $('tText').textContent = 'جارٍ تحميل التفسير…';
-  const r = await getJSON(`${QP}/ayah/${s}/${a}/book/${id}`);
-  if (!SEL || SEL[0] !== s || SEL[1] !== a) return;
-  const book = r.book || {};
-  const parts = (r.content || []).filter((c) => c && c.text);
-  $('tText').textContent = parts.length ? parts.map((c) => plain(c.text)).join('\n\n') : 'لا يوجد نص لهذه الآية في هذا الكتاب.';
-  const author = typeof book.author === 'object' && book.author ? book.author.name : book.author;
-  const loc = parts[0] && (parts[0].part || parts[0].page) ? ` · ${parts[0].part ? 'ج ' + AR(parts[0].part) : ''}${parts[0].page ? ' ص ' + AR(parts[0].page) : ''}` : '';
-  $('tSrc').innerHTML = `المصدر: ${esc(book.name || '')}${author ? ' — ' + esc(author) : ''}${loc} · عبر <a href="https://quranpedia.net" target="_blank" rel="noopener">الموسوعة القرآنية</a>`;
+async function showBook(sv, s, a, id) {
+  const box = $('t_' + sv.key);
+  box.textContent = 'جارٍ التحميل…';
+  try {
+    const r = await getJSON(`${QP}/ayah/${s}/${a}/book/${id}`);
+    if (!SEL || SEL[0] !== s || SEL[1] !== a) return;
+    const book = r.book || {};
+    const parts = (r.content || []).filter((c) => c && c.text);
+    box.textContent = parts.length ? parts.map((c) => plain(c.text)).join('\n\n') : 'لا يوجد في هذا الكتاب كلام على هذه الآية. جرّب كتاباً آخر من القائمة.';
+    const who = (p) => p && (p.ar_name || p.full_name || p.name);
+    const bits = [esc(book.name || '')];
+    if (who(book.author)) bits.push(esc(who(book.author)));
+    if (who(book.mohaqeq)) bits.push('تحقيق: ' + esc(who(book.mohaqeq)));
+    const c0 = parts[0];
+    if (c0 && (c0.part || c0.page)) bits.push(`${c0.part ? 'ج ' + AR(c0.part) : ''}${c0.part && c0.page ? '، ' : ''}${c0.page ? 'ص ' + AR(c0.page) : ''}`);
+    const pr = PRINTED.find((x) => x.match.test(book.name || ''));
+    $('s_' + sv.key).innerHTML = 'المصدر: ' + bits.filter(Boolean).join(' — ') + ' · عبر <a href="https://quranpedia.net" target="_blank" rel="noopener">الموسوعة القرآنية</a>' + (pr ? `<br>للمراجعة: <a href="${pr.url}" target="_blank" rel="noopener">${pr.label}</a>` : '');
+  } catch (e) { box.textContent = 'تعذّر التحميل الآن. تحقق من الاتصال ثم أعد المحاولة.'; }
 }
-$('tBook').addEventListener('change', (e) => {
-  store.set('book', +e.target.value);
-  if (SEL) showTafsir(SEL[0], SEL[1], +e.target.value).catch(() => { $('tText').textContent = 'تعذّر تحميل التفسير الآن.'; });
-});
-
-document.querySelectorAll('.tabs [role=tab]').forEach((b) => b.addEventListener('click', () => {
-  document.querySelectorAll('.tabs [role=tab]').forEach((x) => x.setAttribute('aria-selected', x === b));
-  document.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== b.dataset.tab; });
-}));
+function embed(key, s, a, fallback) {
+  const host = fallback ? $('t_' + key) : $('e_' + key);
+  host.innerHTML = `<iframe title="${esc(SERVICES.find((x) => x.key === key).label)} — الموسوعة القرآنية" src="https://quranpedia.net/embed?surah=${s}&ayah=${a}&type=${key}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>`;
+  if (fallback) { const f = $('b_' + key); if (f) f.closest('label').hidden = true; }
+  if (fallback) $('s_' + key).innerHTML = 'المصدر: <a href="https://quranpedia.net" target="_blank" rel="noopener">الموسوعة القرآنية</a>';
+}
 $('pClose').addEventListener('click', () => { $('panel').hidden = true; SEL = null; paintHighlights(); });
 
 $('aCopy').addEventListener('click', async () => {
@@ -381,6 +463,7 @@ let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTime
 (async () => {
   META = await getJSON('data/meta.json');
   buildIndex();
+  buildPanes();
   loadReciters();
   const h = decodeURIComponent(location.hash.slice(1));
   const qs = new URLSearchParams(location.search);
