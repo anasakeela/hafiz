@@ -123,3 +123,37 @@ svg[hidden]{display:none}
 /* الجوال: لا تحرّك جانبي للموقع؛ السحب يميناً ويساراً يقلب الصفحة فقط */
 html,body{overflow-x:hidden;max-width:100%;overscroll-behavior-x:none}
 @media (max-width: 960px){ .page,.lines{touch-action:pan-y} }
+
+/* ===== الجوال: شاشة ثابتة — المصحف ثم شريط التلاوة، والأدوات في درج جانبي ===== */
+.menu,.drawer-head,.backdrop{display:none}
+@media (max-width: 960px){
+  html,body{height:100%}
+  body{height:100dvh;overflow:hidden}
+  .mushaf{flex:1;min-height:0;justify-content:center;padding:max(6px,env(safe-area-inset-top)) 4px 4px}
+  .pager{height:100%;align-items:center}
+  .appbar{margin:0;border-radius:0;border:0;border-top:1px solid var(--line);padding:6px 8px max(6px,env(safe-area-inset-bottom))}
+  .player{grid-template-columns:1fr auto auto auto auto auto;gap:6px}
+  .pbtn{min-height:40px;padding:0 10px}
+  .pbtn.main{width:44px;height:44px}
+  .menu{display:inline-flex;justify-content:center;background:var(--honey-soft);border-color:var(--line2)}
+  .quick,#moreBtn{display:none!important}
+  .tools{position:fixed;top:0;bottom:0;right:0;width:min(92vw,440px);margin:0;z-index:30;background:#F6EEDF;
+    display:flex;flex-direction:column;gap:10px;padding:0 10px max(10px,env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;
+    transform:translateX(105%);transition:transform .22s ease;box-shadow:-6px 0 24px rgba(58,36,16,.18)}
+  body.drawer .tools{transform:none}
+  .drawer-head{display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:1;background:#F6EEDF;padding:max(10px,env(safe-area-inset-top)) 2px 8px;font-size:17px;color:var(--brown2)}
+  .tools .pickers{display:flex!important;width:100%;background:#fff;border:1px solid var(--line);border-radius:16px;padding:8px 10px}
+  .tools .toolgrid{display:grid!important}
+  .toolpane{min-height:240px;flex:none}
+  .pane-body{overflow:visible}
+  .tools .appfoot{margin:4px 0 0;border-radius:12px}
+  .backdrop{display:block;position:fixed;inset:0;background:rgba(43,33,24,.35);z-index:25}
+  .backdrop[hidden]{display:none}
+}
+@media (max-width: 960px){
+  .tools .pickers{order:0}
+  .mushaf{justify-content:flex-start}
+  .pager{height:auto}
+  .tools .appfoot span{font-size:min(12px,2.55vw)}
+}
+@media (min-width: 961px){ .app{min-height:auto} }

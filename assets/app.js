@@ -1,4 +1,4 @@
-/* موسوعة طالب القرآن — الشاشة الواحدة
+/* مصحف طالب القرآن — الشاشة الواحدة
    إعداد أ. أنس حسام عكيلة */
 (() => {
 'use strict';
@@ -69,7 +69,7 @@ function loadFont(f) {
 /* ================= المصحف ================= */
 function fontSize() {
   const w = $('page').clientWidth - 22;
-  const h = window.innerHeight - (window.innerWidth > 960 ? 190 : 120);
+  const h = isMobile() ? window.innerHeight - document.querySelector('.appbar').offsetHeight - 78 : window.innerHeight - 215;
   return Math.max(13, Math.min(w / (LINE_EM + 0.3), h / 27.5));
 }
 async function showPage(p) {
@@ -163,7 +163,7 @@ function selectAyah(s, a, noScroll) {
   history.replaceState(null, '', `#${s}:${a}`);
   $('selSurah').value = s;
   paint(); renderTool();
-  if (!noScroll && window.innerWidth <= 960) $('paneBody').closest('.toolpane').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (!noScroll && isMobile()) openDrawer(true, true);
 }
 
 /* ================= الأدوات ================= */
@@ -214,6 +214,7 @@ function buildTools() {
   $('toolgrid').addEventListener('click', (e) => {
     const b = e.target.closest('.tool'); if (!b) return;
     TOOL = b.dataset.k; store.set('tool', TOOL); renderTool();
+    if (isMobile()) document.querySelector('.toolpane').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 }
 function renderTool() {
@@ -552,7 +553,7 @@ function buildPickers() {
   $('selSurah').innerHTML = META.chapters.map((c, i) => `<option value="${i + 1}">${AR(i + 1)}. ${esc(c.n)}</option>`).join('');
   $('selJuz').innerHTML = META.juz.map(([n]) => `<option value="${n}">${AR(n)}</option>`).join('');
   $('selPage').innerHTML = Array.from({ length: 604 }, (_, i) => `<option value="${i + 1}">${AR(i + 1)}</option>`).join('');
-  $('selSurah').onchange = () => { const s = +$('selSurah').value; SEL = null; showPage(META.chapters[s - 1].p).then(() => selectAyah(s, 1, true)); };
+  $('selSurah').onchange = () => { if (isMobile()) openDrawer(false); const s = +$('selSurah').value; SEL = null; showPage(META.chapters[s - 1].p).then(() => selectAyah(s, 1, true)); };
   $('selJuz').onchange = () => flip(META.juz[$('selJuz').value - 1][3]);
   $('selPage').onchange = () => flip(+$('selPage').value);
 }
@@ -561,6 +562,7 @@ async function flip(p) {
   p = Math.min(604, Math.max(1, p | 0)); if (p === PAGE) return;
   const was = isPlaying(), had = queue.length > 0;
   if (had) { WANT = false; clearTimeout(stallT); audio.pause(); audio.removeAttribute('src'); queue = []; PLAYING = null; setIcon(); status(); }
+  if (isMobile()) openDrawer(false);
   SEL = null; await showPage(p); renderTool();
   if (was) { const [s, a] = firstAyah(); startQueue(s, a, META.chapters[s - 1].v, 1, 1); }
 }
@@ -576,6 +578,26 @@ let tx = null;
 $('page').addEventListener('touchstart', (e) => { tx = e.touches[0].clientX; }, { passive: true });
 $('page').addEventListener('touchend', (e) => { if (tx === null) return; const dx = e.changedTouches[0].clientX - tx; tx = null; if (Math.abs(dx) > 60) flip(PAGE + (dx > 0 ? 1 : -1)); });
 let rz; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => PAGEDATA && drawPage(), 150); });
+
+/* ================= الجوال: الدرج الجانبي ================= */
+const MQ = window.matchMedia('(max-width: 960px)');
+function isMobile() { return MQ.matches; }
+function openDrawer(on, pane) {
+  document.body.classList.toggle('drawer', on); $('backdrop').hidden = !on; $('menuBtn').setAttribute('aria-expanded', on);
+  if (on && pane) setTimeout(() => document.querySelector('.toolpane').scrollIntoView({ block: 'start' }), 230);
+}
+function placeForScreen() {
+  // على الجوال: اختيار السورة والجزء والصفحة والتذييل داخل الدرج؛ وعلى الحاسوب في أماكنها
+  const pk = document.querySelector('.pickers'), ft = document.querySelector('.appfoot'), tools = $('tools');
+  if (isMobile()) { tools.insertBefore(pk, $('toolgrid')); tools.appendChild(ft); }
+  else { document.querySelector('.appbar').insertBefore(pk, document.querySelector('.player')); document.body.insertBefore(ft, $('backdrop')); openDrawer(false); }
+  if (PAGEDATA) drawPage();
+}
+$('menuBtn').onclick = () => openDrawer(!document.body.classList.contains('drawer'));
+$('drawerClose').onclick = () => openDrawer(false);
+$('backdrop').onclick = () => openDrawer(false);
+MQ.addEventListener('change', placeForScreen);
+placeForScreen();
 
 /* ================= البداية ================= */
 (async () => {
