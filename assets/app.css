@@ -118,3 +118,5 @@ svg[hidden]{display:none}
 .sep{border:0;border-top:1px dashed var(--line2);margin:12px 0}
 .box .fn{color:var(--quiet);font-size:.82em}
 .box .grp{margin:0 0 6px;color:var(--muted);font-size:13px;white-space:normal}
+.appfoot{flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:2px}
+.appfoot span{white-space:nowrap;font-size:min(13px,2.9vw)}
