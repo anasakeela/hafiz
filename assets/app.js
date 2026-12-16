@@ -419,26 +419,33 @@ function tsBar(html, btns) {  // شريط التسميع فوق شريط الت�
 function listen() {
   TS.live = true; TS.err = null;
   if (isMobile()) { openDrawer(false); tsBar('🎙 أستمع إليك… اقرأ من حفظك', [['x', 'إنهاء']]); }
-  const rec = new SR(); TS.rec = rec;
-  rec.lang = 'ar-SA'; rec.continuous = true; rec.interimResults = false; rec.maxAlternatives = 3;
+  const rec = new SR(); TS.rec = rec; TS.base = TS.ptr;
+  // نتائج مؤقتة: تظهر الكلمات أثناء القراءة دون انتظار التوقف (ضروري في الآيفون)
+  rec.lang = 'ar-SA'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 1;
   rec.onresult = (ev) => {
-    for (let i = ev.resultIndex; i < ev.results.length; i++) if (ev.results[i].isFinal) {
-      let best = null;
-      for (const alt of ev.results[i]) { const r = check(alt.transcript); if (!best || r.ok > best.ok || (r.ok === best.ok && !r.err && best.err)) best = r; }
-      apply(best); if (!TS.live) return;
-    }
+    if (!TS || !TS.live || TS.rec !== rec) return;
+    const parts = Array.from(ev.results, (r) => r[0].transcript), last = ev.results[ev.results.length - 1];
+    // بعض المتصفحات تكرر النص السابق في كل نتيجة، فنجرّب: الكل متصلاً، والأخيرة وحدها، والأطول
+    const cands = [...new Set([parts.join(' '), parts[parts.length - 1], parts.reduce((x, y) => (y.length > x.length ? y : x), '')])];
+    let best = null;
+    for (const t of cands) { const r = check(t, TS.base); if (!best || r.ok > best.ok || (r.ok === best.ok && !r.err && best.err)) best = r; }
+    if (best.p > TS.ptr) { for (let q = TS.ptr; q < best.p; q++) markDone(q); TS.ptr = best.p; follow(); }
+    if (TS.ptr >= TS.exp.length) { endTasmee('أحسنت! أتممت المقطع دون خطأ 🌟', true); return; }
+    // الخطأ لا يُعلن إلا إذا ثبت: نتيجة نهائية، أو سُمعت بعده كلمتان على الأقل
+    if (best.err && best.err.at >= TS.ptr && (last.isFinal || best.after >= 2)) { error(best.err); return; }
+    drawTs();
   };
   rec.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') endTasmee('لم يُسمح باستعمال الميكروفون. اسمح به من إعدادات المتصفح ثم أعد المحاولة.'); else if (e.error === 'network') endTasmee('التسميع يحتاج إلى الإنترنت.'); };
-  rec.onend = () => { if (TS && TS.live && TS.rec === rec) { try { rec.start(); } catch (e) {} } };
+  rec.onend = () => { if (TS && TS.live && TS.rec === rec) { TS.base = TS.ptr; try { rec.start(); } catch (e) { setTimeout(() => { try { rec.start(); } catch (x) {} }, 300); } } };
   try { rec.start(); } catch (e) {}
   $('tsGo').hidden = true; $('tsStop').hidden = false; $('tsOut').hidden = false; $('tsActs').hidden = true;
   drawTs('🎙 أستمع إليك الآن…');
 }
-function check(text) {  // يحسب المطابقة دون تغيير الحالة
-  let heard = text.split(/\s+/).map(tnorm).filter(Boolean); let p = TS.ptr, ok = 0;
+function check(text, start) {  // يحسب المطابقة دون تغيير الحالة
+  let heard = text.split(/\s+/).map(tnorm).filter(Boolean); let p = start, ok = 0;
   // الاستعاذة والبسملة في أول التسميع لا تُحسب (إلا بسملة الفاتحة فهي آية)
   for (const pre of ['اعوذ بله من لشيطن لرجيم', 'بسم لله لرحمن لرحيم'].map((x) => x.split(' ').map(tnorm)))
-    if (TS.done.length === 0 && TS.exp[p] && TS.exp[p][0] !== pre[0] && pre.every((w, k) => heard[k] && same(heard[k], w))) heard = heard.slice(pre.length);
+    if (start === 0 && TS.exp[p] && TS.exp[p][0] !== pre[0] && pre.every((w, k) => heard[k] && same(heard[k], w))) heard = heard.slice(pre.length);
   for (let i = 0; i < heard.length; i++) {
     const h = heard[i];
     if (TS.exp[p] && TS.exp[p][4] && !same(h, TS.exp[p][0])) while (TS.exp[p] && TS.exp[p][4]) p++;  // بسملة أول السورة اختيارية
@@ -447,21 +454,17 @@ function check(text) {  // يحسب المطابقة دون تغيير الحا�
     if (TS.exp[p + 1] && same(h, e[0] + TS.exp[p + 1][0])) { p += 2; ok += 2; continue; }  // «يأيها» = «يا أيها»
     if (heard[i + 1] && same(h + heard[i + 1], e[0])) { p++; ok++; i++; continue; }
     const k = [1, 2, 3].find((d) => TS.exp[p + d] && same(h, TS.exp[p + d][0]));
-    return { ok, p, err: k ? { kind: 'skip', from: p, to: p + k - 1 } : { kind: 'wrong', at: p, said: text.split(/\s+/)[i] || '' } };
+    return { ok, p, after: heard.length - i - 1, err: k ? { kind: 'skip', from: p, to: p + k - 1, at: p } : { kind: 'wrong', at: p, said: text.split(/\s+/).filter((x) => tnorm(x))[i] || '' } };
   }
   return { ok, p, err: null };
 }
 function markDone(q) { const x = TS.exp[q]; TS.done.push(x); if (!x[4]) { const key = x[3] + ':' + x[2]; TS.doneBy[key] = (TS.doneBy[key] || 0) + 1; } }
-function apply(r) {
-  for (let q = TS.ptr; q < r.p; q++) markDone(q);
-  TS.ptr = r.p;
-  const cur = TS.exp[TS.ptr] || TS.exp[TS.exp.length - 1], a = cur[2] || 1, s = cur[3];
-  const pg = pageOf(s, a);
+function follow() {  // الآية الحالية مظللة والصفحة تتبع القراءة
+  const cur = TS.exp[TS.ptr] || TS.exp[TS.exp.length - 1], a = cur[2] || 1, s = cur[3], pg = pageOf(s, a);
   (pg !== PAGE ? showPage(pg) : Promise.resolve()).then(() => { SEL = [s, a]; SEL_AUTO = false; paint(); $('paneAyah').textContent = `${sName(s)} · الآية ${AR(a)}`; });
-  if (TS.ptr >= TS.exp.length) { endTasmee('أحسنت! أتممت المقطع دون خطأ 🌟', true); return; }
-  if (!r.err) { drawTs(); return; }
-  const e = r.err, at = e.kind === 'skip' ? e.from : e.at;
-  TS.err = { s: TS.exp[at][3], a: TS.exp[at][2] || 1, at };
+}
+function error(e) {
+  TS.err = { s: TS.exp[e.at][3], a: TS.exp[e.at][2] || 1, at: e.at };
   const want = e.kind === 'skip' ? TS.exp.slice(e.from, e.to + 1).map((x) => x[1]).join(' ') : TS.exp[e.at][1];
   endTasmee(e.kind === 'skip' ? `أسقطت: <span class="q">${esc(want)}</span>` : `الصواب: <span class="q">${esc(want)}</span>${e.said ? ` — سمعتُ: «${esc(e.said)}»` : ''}`, false, true);
 }
