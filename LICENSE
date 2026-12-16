@@ -12,7 +12,7 @@ application without prior written permission from the owner.
 Third-party materials (remain the property of their owners, under their own terms):
 
 - fonts/ — خطوط مجمع الملك فهد لطباعة المصحف الشريف (King Fahd Glorious Quran
-  Printing Complex), used unmodified per http://dm.qurancomplex.gov.sa/copyright-2/
+  Printing Complex), served in WOFF2 (lossless compression, glyphs unchanged) per http://dm.qurancomplex.gov.sa/copyright-2/
 - data/pages/ — derived from quran-qcf4, MIT License (see data/LICENSE-quran-qcf4.md)
 - data/meta.json — derived from quran-meta, MIT License
 - data/surah/, data/search.json — Quran text from QuranEnc via quran-json, CC BY-SA 4.0
