@@ -58,9 +58,11 @@ const fontOfPage = (p) => META.pf ? META.pf[p - 1] : null;
 const juzOfPage = (p) => { let j = 1; for (const [n, , , pg] of META.juz) if (pg <= p) j = n; return j; };
 const ayahFromGid = (g) => { let s = 1; while (s < 114 && META.start[s] < g) s++; return [s, g - META.start[s - 1]]; };
 
+// خط مصغّر لكل صفحة (فيه حروف تلك الصفحة فقط، نحو ٧٠ ك.ب بدل ٨٠٠): تظهر الصفحة أسرع عند القفز إليها
 function loadFont(f) {
   if (!fontsLoaded.has(f)) {
-    const face = new FontFace('QCF' + f, `url(fonts/QCF4_Hafs_${f}_W.woff2) format('woff2')`);
+    const url = f === 'B' ? 'fonts/p/bsm.woff2' : `fonts/p/${pad(f)}.woff2`;
+    const face = new FontFace('QCF' + f, `url(${url}) format('woff2')`);
     fontsLoaded.set(f, face.load().then((ff) => { document.fonts.add(ff); }));
   }
   return fontsLoaded.get(f);
@@ -95,8 +97,8 @@ async function showPage(p) {
   const t = setTimeout(() => { $('loading').hidden = false; }, 150);
   try {
     const data = await getJSON(`data/pages/${pad(p)}.json`);
-    const need = new Set([data.f]);
-    data.l.forEach((L) => { if (L.bf) need.add(L.bf.replace('QCF4_Hafs_', '')); });
+    const need = new Set([p]);
+    if (data.l.some((L) => L.bf)) need.add('B');
     await Promise.all([...need].map((f) => loadFont(f).catch(() => {})));
     if (PAGE !== p) return;
     PAGEDATA = data;
@@ -112,7 +114,7 @@ async function showPage(p) {
   [p + 1, p - 1, p + 2].forEach((n) => {
     if (n < 1 || n > 604) return;
     fetch(`data/pages/${pad(n)}.json`);
-    const f = fontOfPage(n); if (f) setTimeout(() => loadFont(f).catch(() => {}), 400);
+    setTimeout(() => loadFont(n).catch(() => {}), 400);
   });
 }
 function firstAyah() { for (const L of PAGEDATA.l) if (L.w) for (const t of L.w) if (t[3] !== 2) return [t[1], t[2]]; return [1, 1]; }
@@ -121,7 +123,7 @@ function drawPage() {
   box.style.fontSize = fs + 'px';
   box.style.width = Math.round(fs * (LINE_EM + 0.3)) + 'px';
   box.style.margin = '0 auto';
-  box.style.fontFamily = `'QCF${PAGEDATA.f}', serif`;
+  box.style.fontFamily = `'QCF${PAGE}', serif`;
   const lh = isMobile() && !landscape() ? Math.min(fs * 2.1, Math.max(fs * 1.5, linesSpace() / PAGEDATA.l.length)) : fs * 1.78;
   box.innerHTML = '';
   for (const L of PAGEDATA.l) {
@@ -135,7 +137,7 @@ function drawPage() {
       d.appendChild(sp);
     } else if (L.b) {
       d.className = 'ln b'; d.textContent = L.b; d.setAttribute('aria-label', 'بسم الله الرحمن الرحيم');
-      d.style.fontFamily = `'QCF${L.bf.replace('QCF4_Hafs_', '')}', serif`;
+      d.style.fontFamily = "'QCFB', serif";
     } else {
       d.className = 'ln' + (L.c ? ' c' : '');
       for (const [ch, s, a, k] of L.w) {
