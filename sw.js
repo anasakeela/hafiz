@@ -4,7 +4,7 @@ const KEEP = [SHELL_C, DATA_C, AUDIO_C];
 const SHELL = ['./', 'index.html', 'sources.html', 'assets/style.css', 'assets/app.css', 'assets/app.js', 'manifest.webmanifest', 'img/icons/icon-192.png', 'img/icons/icon.svg'];
 const AUDIO_HOSTS = ['everyayah.com', 'cdn.islamic.network'];
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(SHELL_C).then((c) => c.addAll(SHELL)).catch(() => {})); });
-self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => !KEEP.includes(k)).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => !KEEP.includes(k) && k.startsWith('mushaf-')).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 
 /* التلاوة المنزّلة: تُقدَّم من الجهاز، مع دعم طلب جزء من الملف (يحتاجه سفاري) */
 async function fromAudioCache(req) {
